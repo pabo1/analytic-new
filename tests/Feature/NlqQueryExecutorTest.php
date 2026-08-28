@@ -97,6 +97,24 @@ class NlqQueryExecutorTest extends TestCase
         $this->assertSame([2, 1], $result->chartValues);
     }
 
+    public function test_group_by_logistician_labels_unassigned_positions_clearly(): void
+    {
+        $routed = DimProduct::factory()->groupA()->create();
+        $routed->forecastResults()->create([
+            'calculated_at' => now(),
+            'status' => StockStatus::Urgent,
+            'logistician' => Logistician::Olya,
+        ]);
+
+        $notRouted = DimProduct::factory()->groupC()->create();
+        $notRouted->forecastResults()->create(['calculated_at' => now(), 'status' => StockStatus::CanWait]);
+
+        $result = $this->executor->execute(new NlqQueryPlan(groupBy: 'logistician', chartType: 'pie'));
+
+        $this->assertSame([Logistician::Olya->label(), 'Не требует доставки'], $result->chartLabels);
+        $this->assertSame([1, 1], $result->chartValues);
+    }
+
     public function test_chart_type_forced_to_table_without_group_by(): void
     {
         $result = $this->executor->execute(new NlqQueryPlan(groupBy: null, chartType: 'pie'));

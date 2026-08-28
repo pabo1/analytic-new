@@ -10,11 +10,13 @@
         <form wire:submit="ask" class="space-y-3">
             <textarea
                 wire:model="question"
+                wire:loading.attr="disabled"
+                wire:target="ask"
                 rows="2"
                 autofocus
                 placeholder="Например: сколько позиций сейчас в статусе СРОЧНО? (Enter — отправить, Shift+Enter — новая строка)"
                 @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); $wire.ask() }"
-                class="block w-full resize-none rounded-lg border-gray-300 px-3.5 py-3 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
+                class="block w-full resize-none rounded-lg border-gray-300 px-3.5 py-3 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
             ></textarea>
 
             <div class="flex items-center gap-3">
@@ -38,8 +40,10 @@
             @foreach ($examples as $example)
                 <button
                     type="button"
-                    wire:click="useExample(@js($example))"
-                    class="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 dark:border-gray-700 dark:text-gray-400 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400"
+                    x-on:click="$wire.question = @js($example); $wire.ask()"
+                    wire:loading.attr="disabled"
+                    wire:target="ask"
+                    class="rounded-full border border-gray-200 px-3 py-1 text-xs text-gray-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-gray-200 disabled:hover:bg-transparent dark:border-gray-700 dark:text-gray-400 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-400 dark:disabled:hover:border-gray-700 dark:disabled:hover:bg-transparent"
                 >
                     {{ $example }}
                 </button>

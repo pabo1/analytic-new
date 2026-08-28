@@ -56,16 +56,13 @@ class AskComponentTest extends TestCase
             ->assertSee('Позиции СРОЧНО');
     }
 
-    public function test_example_button_fills_question_and_asks(): void
+    public function test_examples_are_rendered_as_suggestion_buttons(): void
     {
-        $this->app->bind(
-            NlqProviderInterface::class,
-            fn () => new FakeNlqProvider(new NlqQueryPlan(summary: 'Готово'))
-        );
-
+        // Клик обрабатывается на клиенте (Alpine: $wire.question = ...; $wire.ask()),
+        // чтобы текст сразу появился в поле, а не только после ответа сервера —
+        // Livewire::test() не выполняет JS, поэтому здесь проверяем только разметку.
         Livewire::test(Ask::class)
-            ->call('useExample', 'Покажи распределение по логистам')
-            ->assertSet('question', 'Покажи распределение по логистам')
-            ->assertSee('Готово');
+            ->assertSee('Покажи распределение по логистам')
+            ->assertSeeHtml('$wire.question');
     }
 }

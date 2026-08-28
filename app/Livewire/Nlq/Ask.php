@@ -84,12 +84,6 @@ class Ask extends Component
         }
     }
 
-    public function useExample(string $example): void
-    {
-        $this->question = $example;
-        $this->ask(app(NlqProviderInterface::class), app(NlqQueryExecutor::class));
-    }
-
     public function render(): View
     {
         return view('livewire.nlq.ask');

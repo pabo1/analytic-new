@@ -107,9 +107,10 @@ class NlqQueryExecutor
      */
     private function groupByLogistician(Collection $rows): array
     {
-        $counts = $rows->countBy(fn (FactForecastResult $r) => $r->logistician?->value ?? '—');
+        $noLogistician = 'none';
+        $counts = $rows->countBy(fn (FactForecastResult $r) => $r->logistician?->value ?? $noLogistician);
 
-        $keys = [...array_map(fn (Logistician $l) => $l->value, Logistician::cases()), '—'];
+        $keys = [...array_map(fn (Logistician $l) => $l->value, Logistician::cases()), $noLogistician];
 
         $labels = [];
         $values = [];
@@ -118,7 +119,9 @@ class NlqQueryExecutor
             $count = $counts->get($key, 0);
 
             if ($count > 0) {
-                $labels[] = $key === '—' ? '—' : Logistician::from($key)->label();
+                // Логист не назначен: статус не требует маршрутизации (п.4 ТЗ) — МОЖНО ПОДОЖДАТЬ,
+                // РУЧНОЙ КОНТРОЛЬ или НЕ ЗАКУПАТЬ.
+                $labels[] = $key === $noLogistician ? 'Не требует доставки' : Logistician::from($key)->label();
                 $values[] = $count;
             }
         }
