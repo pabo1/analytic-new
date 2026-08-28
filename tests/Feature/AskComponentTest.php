@@ -7,6 +7,7 @@ use App\Livewire\Nlq\Ask;
 use App\Models\DimProduct;
 use App\Services\Nlq\Contracts\NlqProviderInterface;
 use App\Services\Nlq\Data\NlqQueryPlan;
+use App\Services\Nlq\NullNlqProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\Support\FakeNlqProvider;
@@ -27,7 +28,9 @@ class AskComponentTest extends TestCase
 
     public function test_it_shows_translation_errors_from_the_provider(): void
     {
-        // Default binding is NullNlqProvider (NLQ_DRIVER=null in tests) — throws a clear error.
+        // Явный биндинг, чтобы тест не зависел от значения NLQ_DRIVER в окружении.
+        $this->app->bind(NlqProviderInterface::class, fn () => new NullNlqProvider);
+
         Livewire::test(Ask::class)
             ->set('question', 'сколько позиций в статусе СРОЧНО?')
             ->call('ask')

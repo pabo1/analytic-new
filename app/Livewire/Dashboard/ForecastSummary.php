@@ -16,6 +16,15 @@ class ForecastSummary extends Component
     #[Url]
     public string $status = '';
 
+    #[Url]
+    public string $search = '';
+
+    public function resetFilters(): void
+    {
+        $this->status = '';
+        $this->search = '';
+    }
+
     public function render(): View
     {
         $latestDate = FactForecastResult::query()->max('calculated_at');
@@ -31,6 +40,10 @@ class ForecastSummary extends Component
 
             if ($this->status !== '') {
                 $query->where('status', $this->status);
+            }
+
+            if ($this->search !== '') {
+                $query->whereHas('product', fn ($q) => $q->where('name', 'like', '%'.$this->search.'%'));
             }
 
             $results = $query->get()->sortBy(fn (FactForecastResult $result) => $result->product->name);

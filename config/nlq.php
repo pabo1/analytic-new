@@ -7,11 +7,11 @@ return [
     | Провайдер перевода вопрос -> запрос
     |--------------------------------------------------------------------------
     |
-    | Временное решение — Grok (дёшево, большой контекст, быстро обновляется).
-    | Планируется переезд на Claude или Gemini, когда на них выделят бюджет.
-    | Смена провайдера — это новый класс implements NlqProviderInterface и
-    | ветка в AppServiceProvider, остальной код (Livewire-страница, executor)
-    | не меняется.
+    | Google Gemini — бесплатный провайдер по умолчанию (500 запросов/день,
+    | без карты, см. aistudio.google.com). Grok остаётся как запасной вариант.
+    | Планируется переезд на Claude, когда выделят бюджет. Смена провайдера —
+    | это новый класс implements NlqProviderInterface и ветка в
+    | AppServiceProvider, остальной код (Livewire-страница, executor) не меняется.
     |
     | Значения: null | grok | claude | gemini
     |
@@ -31,8 +31,9 @@ return [
     ],
 
     'gemini' => [
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'api_key' => env('GEMINI_API_KEY', ''),
-        'model' => env('GEMINI_MODEL', ''),
+        'model' => env('GEMINI_MODEL', 'gemini-3.6-flash'),
     ],
 
 ];

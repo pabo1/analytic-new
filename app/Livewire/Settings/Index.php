@@ -29,6 +29,15 @@ class Index extends Component
         $this->loadValues();
     }
 
+    /**
+     * Откатить несохранённые правки в форме — перечитать значения из БД.
+     */
+    public function discardChanges(): void
+    {
+        $this->resetErrorBag();
+        $this->loadValues();
+    }
+
     public function save(): void
     {
         $this->saved = false;

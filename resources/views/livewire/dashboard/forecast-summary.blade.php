@@ -12,27 +12,60 @@
             </p>
         </div>
 
-        <select
-            wire:model.live="status"
-            class="rounded-lg border-gray-300 bg-white text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
-        >
-            <option value="">Все статусы</option>
-            @foreach ($statuses as $case)
-                <option value="{{ $case->value }}">{{ $case->label() }}</option>
-            @endforeach
-        </select>
+        @if ($latestDate)
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="relative">
+                    <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd" />
+                    </svg>
+                    <input
+                        type="text"
+                        wire:model.live.debounce.300ms="search"
+                        placeholder="Поиск по названию…"
+                        class="w-48 rounded-lg border-gray-300 bg-white py-2.5 pl-9 pr-3.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-64 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500"
+                    >
+                </div>
+
+                <select
+                    wire:model.live="status"
+                    class="rounded-lg border-gray-300 bg-white px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
+                >
+                    <option value="">Все статусы</option>
+                    @foreach ($statuses as $case)
+                        <option value="{{ $case->value }}">{{ $case->label() }}</option>
+                    @endforeach
+                </select>
+
+                @if ($status !== '' || $search !== '')
+                    <button
+                        type="button"
+                        wire:click="resetFilters"
+                        class="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+                    >
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.28 4.22a.75.75 0 0 0-1.06 1.06L8.94 10l-4.72 4.72a.75.75 0 1 0 1.06 1.06L10 11.06l4.72 4.72a.75.75 0 1 0 1.06-1.06L11.06 10l4.72-4.72a.75.75 0 0 0-1.06-1.06L10 8.94 5.28 4.22Z" clip-rule="evenodd" />
+                        </svg>
+                        Сбросить
+                    </button>
+                @endif
+            </div>
+        @endif
     </div>
 
     @if ($latestDate)
         <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             @foreach ($statuses as $case)
-                <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:border-gray-800 dark:bg-gray-900">
+                <button
+                    type="button"
+                    wire:click="$set('status', '{{ $status === $case->value ? '' : $case->value }}')"
+                    class="rounded-xl border bg-white p-4 text-left shadow-sm transition-all hover:shadow-md dark:bg-gray-900 {{ $status === $case->value ? 'border-indigo-400 ring-1 ring-indigo-400 dark:border-indigo-500' : 'border-gray-200 dark:border-gray-800' }}"
+                >
                     <div class="flex items-center gap-2">
                         <span class="h-2 w-2 shrink-0 rounded-full {{ $case->accentClasses() }}"></span>
                         <p class="truncate text-xs font-medium text-gray-500 dark:text-gray-400">{{ $case->label() }}</p>
                     </div>
                     <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">{{ $statusCounts[$case->value] ?? 0 }}</p>
-                </div>
+                </button>
             @endforeach
         </div>
 
@@ -57,6 +90,9 @@
         </div>
 
         <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <div class="flex items-center justify-between border-b border-gray-100 px-4 py-2.5 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                <span>Показано позиций: {{ count($results) }}</span>
+            </div>
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
                     <thead class="bg-gray-50 dark:bg-gray-800/50">
@@ -85,7 +121,13 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-10 text-center text-gray-500 dark:text-gray-400">Нет позиций с выбранным статусом.</td>
+                                <td colspan="6" class="px-4 py-10 text-center text-gray-500 dark:text-gray-400">
+                                    @if ($status !== '' || $search !== '')
+                                        Ничего не найдено. <button type="button" wire:click="resetFilters" class="font-medium text-indigo-600 hover:underline dark:text-indigo-400">Сбросить фильтры</button>
+                                    @else
+                                        Нет позиций.
+                                    @endif
+                                </td>
                             </tr>
                         @endforelse
                     </tbody>

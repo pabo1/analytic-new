@@ -9,9 +9,9 @@ class NlqTranslationException extends RuntimeException
     public static function notConfigured(): self
     {
         return new self(
-            'NLQ-провайдер не настроен: задайте NLQ_DRIVER в .env (grok | claude | gemini) '.
-            'и соответствующие креды. Пока используется временно Grok (см. config/nlq.php) — '.
-            'при смене бюджета на Claude/Gemini подключите реализацию NlqProviderInterface веткой в AppServiceProvider.'
+            'NLQ-провайдер не настроен или не хватает креда: проверьте NLQ_DRIVER в .env '.
+            '(gemini | grok | claude) и соответствующий API-ключ (GEMINI_API_KEY / XAI_API_KEY / '.
+            'ANTHROPIC_API_KEY). По умолчанию — бесплатный Google Gemini (см. config/nlq.php).'
         );
     }
 

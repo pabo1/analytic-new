@@ -1,4 +1,4 @@
-<div class="space-y-8">
+<div class="space-y-8 pb-20">
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-semibold tracking-tight text-gray-900 dark:text-gray-100">Настройки</h1>
@@ -39,7 +39,7 @@
                                     <select
                                         id="value-{{ $setting->id }}"
                                         wire:model="values.{{ $setting->id }}"
-                                        class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                                        class="block w-full rounded-lg border-gray-300 px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                                     >
                                         <option value="1">Да</option>
                                         <option value="0">Нет</option>
@@ -50,7 +50,7 @@
                                         type="{{ in_array($setting->type, ['integer', 'float'], true) ? 'number' : 'text' }}"
                                         step="{{ $setting->type === 'float' ? '0.01' : '1' }}"
                                         wire:model="values.{{ $setting->id }}"
-                                        class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
+                                        class="block w-full rounded-lg border-gray-300 px-3.5 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
                                     >
                                 @endif
                                 @error("values.{$setting->id}")
@@ -63,13 +63,36 @@
             </section>
         @endforeach
 
-        <div>
-            <button
-                type="submit"
-                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500"
-            >
-                Сохранить
-            </button>
+        <div
+            wire:dirty
+            class="fixed inset-x-0 bottom-0 z-10 border-t border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] backdrop-blur-sm dark:border-gray-800 dark:bg-gray-900/95"
+        >
+            <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 sm:px-6 lg:px-8">
+                <p class="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400">
+                    <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 6a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 6Zm0 8a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd" />
+                    </svg>
+                    Есть несохранённые изменения
+                </p>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        wire:click="discardChanges"
+                        class="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                    >
+                        Отменить
+                    </button>
+                    <button
+                        type="submit"
+                        wire:loading.attr="disabled"
+                        wire:target="save"
+                        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                        <span wire:loading.remove wire:target="save">Сохранить</span>
+                        <span wire:loading wire:target="save">Сохранение…</span>
+                    </button>
+                </div>
+            </div>
         </div>
     </form>
 </div>

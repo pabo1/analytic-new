@@ -43,14 +43,17 @@
                     <div class="flex items-center gap-1">
                         <a
                             href="{{ route('dashboard') }}"
+                            wire:navigate
                             class="rounded-full px-3 py-1.5 text-sm font-medium transition-colors {{ request()->routeIs('dashboard') ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100' }}"
                         >Дашборд сводки</a>
                         <a
                             href="{{ route('ask') }}"
+                            wire:navigate
                             class="rounded-full px-3 py-1.5 text-sm font-medium transition-colors {{ request()->routeIs('ask') ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100' }}"
                         >Спросить</a>
                         <a
                             href="{{ route('settings') }}"
+                            wire:navigate
                             class="rounded-full px-3 py-1.5 text-sm font-medium transition-colors {{ request()->routeIs('settings') ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100' }}"
                         >Настройки</a>
                     </div>

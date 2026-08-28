@@ -11,8 +11,10 @@
             <textarea
                 wire:model="question"
                 rows="2"
-                placeholder="Например: сколько позиций сейчас в статусе СРОЧНО?"
-                class="block w-full resize-none rounded-lg border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
+                autofocus
+                placeholder="Например: сколько позиций сейчас в статусе СРОЧНО? (Enter — отправить, Shift+Enter — новая строка)"
+                @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); $wire.ask() }"
+                class="block w-full resize-none rounded-lg border-gray-300 px-3.5 py-3 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-500"
             ></textarea>
 
             <div class="flex items-center gap-3">
