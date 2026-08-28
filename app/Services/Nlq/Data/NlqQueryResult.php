@@ -2,6 +2,7 @@
 
 namespace App\Services\Nlq\Data;
 
+use App\Models\FactForecastResult;
 use Illuminate\Support\Collection;
 
 /**
@@ -11,7 +12,7 @@ use Illuminate\Support\Collection;
 final readonly class NlqQueryResult
 {
     /**
-     * @param  Collection<int, \App\Models\FactForecastResult>  $rows
+     * @param  Collection<int, FactForecastResult>  $rows
      * @param  array<int, string>  $chartLabels
      * @param  array<int, int>  $chartValues
      */

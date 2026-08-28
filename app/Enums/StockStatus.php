@@ -27,17 +27,32 @@ enum StockStatus: string
     }
 
     /**
-     * Tailwind-классы бейджа статуса для дашборда сводки.
+     * Tailwind-классы бейджа статуса для дашборда сводки (со светлой/тёмной темой).
      */
     public function badgeClasses(): string
     {
         return match ($this) {
-            self::Urgent => 'bg-red-100 text-red-700',
-            self::OrderNow => 'bg-orange-100 text-orange-700',
-            self::Prepare => 'bg-amber-100 text-amber-700',
-            self::CanWait => 'bg-green-100 text-green-700',
-            self::ManualReview => 'bg-blue-100 text-blue-700',
-            self::ManualOnly => 'bg-gray-100 text-gray-700',
+            self::Urgent => 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400',
+            self::OrderNow => 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400',
+            self::Prepare => 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+            self::CanWait => 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400',
+            self::ManualReview => 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400',
+            self::ManualOnly => 'bg-gray-100 text-gray-700 dark:bg-gray-500/15 dark:text-gray-400',
+        };
+    }
+
+    /**
+     * Однотонный акцентный цвет статуса — для индикаторов/значков карточек сводки.
+     */
+    public function accentClasses(): string
+    {
+        return match ($this) {
+            self::Urgent => 'bg-red-500',
+            self::OrderNow => 'bg-orange-500',
+            self::Prepare => 'bg-amber-500',
+            self::CanWait => 'bg-green-500',
+            self::ManualReview => 'bg-blue-500',
+            self::ManualOnly => 'bg-gray-400',
         };
     }
 

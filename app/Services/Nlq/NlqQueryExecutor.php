@@ -2,9 +2,12 @@
 
 namespace App\Services\Nlq;
 
+use App\Enums\Logistician;
+use App\Enums\StockStatus;
 use App\Models\FactForecastResult;
 use App\Services\Nlq\Data\NlqQueryPlan;
 use App\Services\Nlq\Data\NlqQueryResult;
+use Illuminate\Support\Collection;
 
 /**
  * Выполняет NlqQueryPlan строго через Eloquent — LLM никогда не строит SQL сам,
@@ -36,22 +39,12 @@ class NlqQueryExecutor
 
         $rows = $query->get()->sortBy(fn (FactForecastResult $r) => $r->product->name)->values();
 
-        $chartLabels = [];
-        $chartValues = [];
-
-        if ($plan->groupBy !== null) {
-            $grouped = match ($plan->groupBy) {
-                'status' => $rows->groupBy(fn (FactForecastResult $r) => $r->status->label()),
-                'abc_group' => $rows->groupBy(fn (FactForecastResult $r) => $r->product->abc_group ?? '—'),
-                'logistician' => $rows->groupBy(fn (FactForecastResult $r) => $r->logistician?->label() ?? '—'),
-                default => collect(),
-            };
-
-            foreach ($grouped as $label => $items) {
-                $chartLabels[] = (string) $label;
-                $chartValues[] = $items->count();
-            }
-        }
+        [$chartLabels, $chartValues] = match ($plan->groupBy) {
+            'status' => $this->groupByStatus($rows),
+            'abc_group' => $this->groupByAbcGroup($rows),
+            'logistician' => $this->groupByLogistician($rows),
+            default => [[], []],
+        };
 
         return new NlqQueryResult(
             rows: $rows,
@@ -60,5 +53,76 @@ class NlqQueryExecutor
             chartType: $plan->groupBy !== null ? $plan->chartType : 'table',
             summary: $plan->summary,
         );
+    }
+
+    /**
+     * @param  Collection<int, FactForecastResult>  $rows
+     * @return array{0: list<string>, 1: list<int>}
+     */
+    private function groupByStatus(Collection $rows): array
+    {
+        $counts = $rows->countBy(fn (FactForecastResult $r) => $r->status->value);
+
+        $labels = [];
+        $values = [];
+
+        foreach (StockStatus::cases() as $status) {
+            $count = $counts->get($status->value, 0);
+
+            if ($count > 0) {
+                $labels[] = $status->label();
+                $values[] = $count;
+            }
+        }
+
+        return [$labels, $values];
+    }
+
+    /**
+     * @param  Collection<int, FactForecastResult>  $rows
+     * @return array{0: list<string>, 1: list<int>}
+     */
+    private function groupByAbcGroup(Collection $rows): array
+    {
+        $counts = $rows->countBy(fn (FactForecastResult $r) => $r->product->abc_group ?? '—');
+
+        $labels = [];
+        $values = [];
+
+        foreach (['A', 'B', 'C', '—'] as $group) {
+            $count = $counts->get($group, 0);
+
+            if ($count > 0) {
+                $labels[] = $group;
+                $values[] = $count;
+            }
+        }
+
+        return [$labels, $values];
+    }
+
+    /**
+     * @param  Collection<int, FactForecastResult>  $rows
+     * @return array{0: list<string>, 1: list<int>}
+     */
+    private function groupByLogistician(Collection $rows): array
+    {
+        $counts = $rows->countBy(fn (FactForecastResult $r) => $r->logistician?->value ?? '—');
+
+        $keys = [...array_map(fn (Logistician $l) => $l->value, Logistician::cases()), '—'];
+
+        $labels = [];
+        $values = [];
+
+        foreach ($keys as $key) {
+            $count = $counts->get($key, 0);
+
+            if ($count > 0) {
+                $labels[] = $key === '—' ? '—' : Logistician::from($key)->label();
+                $values[] = $count;
+            }
+        }
+
+        return [$labels, $values];
     }
 }

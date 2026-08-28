@@ -1,0 +1,68 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\StockStatus;
+use App\Livewire\Nlq\Ask;
+use App\Models\DimProduct;
+use App\Services\Nlq\Contracts\NlqProviderInterface;
+use App\Services\Nlq\Data\NlqQueryPlan;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\Support\FakeNlqProvider;
+use Tests\TestCase;
+
+class AskComponentTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_it_requires_a_non_empty_question(): void
+    {
+        Livewire::test(Ask::class)
+            ->set('question', '   ')
+            ->call('ask')
+            ->assertSet('error', 'Введите вопрос.')
+            ->assertSet('result', null);
+    }
+
+    public function test_it_shows_translation_errors_from_the_provider(): void
+    {
+        // Default binding is NullNlqProvider (NLQ_DRIVER=null in tests) — throws a clear error.
+        Livewire::test(Ask::class)
+            ->set('question', 'сколько позиций в статусе СРОЧНО?')
+            ->call('ask')
+            ->assertSet('result', null)
+            ->assertSee('не настроен');
+    }
+
+    public function test_it_renders_results_from_a_configured_provider(): void
+    {
+        $product = DimProduct::factory()->groupA()->create(['name' => 'Rattan pepper']);
+        $product->forecastResults()->create(['calculated_at' => now(), 'status' => StockStatus::Urgent]);
+
+        $this->app->bind(
+            NlqProviderInterface::class,
+            fn () => new FakeNlqProvider(new NlqQueryPlan(status: StockStatus::Urgent->value, summary: 'Позиции СРОЧНО'))
+        );
+
+        Livewire::test(Ask::class)
+            ->set('question', 'сколько позиций в статусе СРОЧНО?')
+            ->call('ask')
+            ->assertSet('error', null)
+            ->assertSee('Rattan pepper')
+            ->assertSee('Позиции СРОЧНО');
+    }
+
+    public function test_example_button_fills_question_and_asks(): void
+    {
+        $this->app->bind(
+            NlqProviderInterface::class,
+            fn () => new FakeNlqProvider(new NlqQueryPlan(summary: 'Готово'))
+        );
+
+        Livewire::test(Ask::class)
+            ->call('useExample', 'Покажи распределение по логистам')
+            ->assertSet('question', 'Покажи распределение по логистам')
+            ->assertSee('Готово');
+    }
+}
