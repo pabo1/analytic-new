@@ -21,13 +21,21 @@ enum Logistician: string
     }
 
     /**
-     * Срок доставки логиста в днях.
+     * Срок доставки логиста в днях. При активном сценарии «Стресс» добавляется
+     * задержка для стресс-проверки (п.2.2 ТЗ) — закладываемся на риск, что
+     * доставка займёт дольше обычного.
      */
-    public function deliveryDays(): int
+    public function deliveryDays(?ScenarioType $scenario = null): int
     {
-        return match ($this) {
+        $base = match ($this) {
             self::Olya => SysSetting::get('logistician_1_delivery_days', 62),
             self::Valeriy => SysSetting::get('logistician_2_delivery_days', 90),
         };
+
+        if ($scenario === ScenarioType::Stress) {
+            $base += SysSetting::get('stress_check_delay_days', 14);
+        }
+
+        return $base;
     }
 }

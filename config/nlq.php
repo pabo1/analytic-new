@@ -21,7 +21,7 @@ return [
 
     'grok' => [
         'base_url' => env('XAI_BASE_URL', 'https://api.x.ai/v1'),
-        'api_key' => env('XAI_API_KEY', 'xai-e41lJBkpM7iPMlAFDajxcoiyN46nV2PyON0YC1cEhGiLm6mVRy43qKWnWDM5qw58HtlCC2AALtxRi5nc'),
+        'api_key' => env('XAI_API_KEY', ''),
         'model' => env('XAI_MODEL', 'grok-4.6'),
     ],
 

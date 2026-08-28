@@ -3,6 +3,7 @@
 namespace App\Services\Forecast;
 
 use App\Enums\ConsumptionPeriodType;
+use App\Enums\Logistician;
 use App\Enums\ScenarioType;
 use App\Enums\StockStatus;
 use App\Models\DimProduct;
@@ -48,7 +49,7 @@ class ForecastCalculationService
         }
 
         $daysOfSupply = ((float) $stock->stock_current + (float) $stock->stock_in_transit) / $dFinal;
-        $status = $this->resolveStatus($daysOfSupply, $targetStockDays);
+        $status = $this->resolveStatus($daysOfSupply, $targetStockDays, $scenario);
 
         return new ForecastResult(
             status: $status,
@@ -84,12 +85,23 @@ class ForecastCalculationService
     }
 
     /**
-     * Матрица статусов на основе Days_of_Supply относительно сроков логистов (п.3.2, 4 ТЗ).
+     * Матрица статусов (п.3.2 ТЗ). МОЖНО ПОДОЖДАТЬ определяется буквально по ТЗ —
+     * Days_of_Supply на уровне или выше Target_Stock_Days своей ABC-группы.
+     * Остальные статусы — по срокам логистов (п.2.2, 4 ТЗ), с поправкой на
+     * задержку для стресс-проверки при активном сценарии «Стресс».
+     *
+     * Побочный эффект принятых в ТЗ чисел: у групп A/B/C target (90/75/60) не
+     * превышает срок Валерия (90), поэтому статус ПОДГОТОВИТЬ почти не
+     * встречается — это свойство самих констант, а не ошибка данного условия.
      */
-    private function resolveStatus(float $daysOfSupply, ?int $targetStockDays): StockStatus
+    private function resolveStatus(float $daysOfSupply, ?int $targetStockDays, ScenarioType $scenario): StockStatus
     {
-        $fastDeliveryDays = SysSetting::get('logistician_1_delivery_days', 62);
-        $slowDeliveryDays = SysSetting::get('logistician_2_delivery_days', 90);
+        if ($targetStockDays !== null && $daysOfSupply >= $targetStockDays) {
+            return StockStatus::CanWait;
+        }
+
+        $fastDeliveryDays = Logistician::Olya->deliveryDays($scenario);
+        $slowDeliveryDays = Logistician::Valeriy->deliveryDays($scenario);
         $prepareHorizonDays = SysSetting::get('horizon_prepare_order_days', 14);
 
         return match (true) {

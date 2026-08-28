@@ -26,7 +26,14 @@ class DemoForecastDataSeeder extends Seeder
         // Days_of_Supply ≈ 72.7 → ЗАКАЗАТЬ СЕЙЧАС → Оля (не хватит на срок Валерия).
 
         $this->makeProduct('Масло растительное', 'B', stockCurrent: 530, stockInTransit: 0, avgDailyQty: 5);
-        // Days_of_Supply ≈ 96.4 → ПОДГОТОВИТЬ, буфера хватает на срок Валерия → Валерий.
+        // Days_of_Supply ≈ 96.4 ≥ target группы B (75) → МОЖНО ПОДОЖДАТЬ (Target_Stock_Days
+        // приоритетнее сроков логистов, п.3.2 ТЗ), маршрутизация не запускается.
+
+        $this->makeProduct('Оливковое масло (импорт)', null, stockCurrent: 530, stockInTransit: 0, avgDailyQty: 5);
+        // Без ABC-группы (target_stock_days = null) статус определяется только сроками
+        // логистов: 90 < 96.4 ≤ 104 → ПОДГОТОВИТЬ → Валерий (буфера хватает на его срок).
+        // Для групп A/B/C эта ветка недостижима при дефолтных target'ах — см. комментарий
+        // в ForecastCalculationService::resolveStatus.
 
         $this->makeProduct('Соль', 'C', stockCurrent: 1000, stockInTransit: 0, avgDailyQty: 5);
         // Days_of_Supply ≈ 181.8 → МОЖНО ПОДОЖДАТЬ, маршрутизация не запускается.
@@ -40,7 +47,7 @@ class DemoForecastDataSeeder extends Seeder
 
     private function makeProduct(
         string $name,
-        string $abcGroup,
+        ?string $abcGroup,
         float $stockCurrent,
         float $stockInTransit,
         float $avgDailyQty,

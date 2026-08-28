@@ -5,7 +5,6 @@ namespace App\Services\Forecast;
 use App\Enums\Logistician;
 use App\Enums\StockStatus;
 use App\Models\DimProduct;
-use App\Models\SysSetting;
 use App\Services\Forecast\Data\ForecastResult;
 
 /**
@@ -24,7 +23,7 @@ class LogisticsRouterService
             return Logistician::Olya;
         }
 
-        $slowDeliveryDays = SysSetting::get('logistician_2_delivery_days', 90);
+        $slowDeliveryDays = Logistician::Valeriy->deliveryDays($result->scenario);
 
         // Запас позволяет отложить поставку без падения остатка ниже нуля — более медленный канал.
         if ($result->daysOfSupply !== null && $result->daysOfSupply >= $slowDeliveryDays) {

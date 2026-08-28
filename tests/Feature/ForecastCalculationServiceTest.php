@@ -85,15 +85,53 @@ class ForecastCalculationServiceTest extends TestCase
         $this->assertSame(StockStatus::OrderNow, $result->status);
     }
 
-    public function test_safe_scenario_prepare_status(): void
+    /**
+     * Group B: target_stock_days = 75. Days_of_Supply ≈ 96.4 ≥ 75 → МОЖНО ПОДОЖДАТЬ,
+     * даже несмотря на то, что 96.4 также попадает в диапазон логистов (90–104,
+     * который иначе дал бы ПОДГОТОВИТЬ) — Target_Stock_Days группы приоритетнее (п.3.2 ТЗ).
+     */
+    public function test_target_stock_days_takes_priority_over_delivery_day_thresholds(): void
     {
         $product = DimProduct::factory()->groupB()->create();
-        // Days_of_Supply = 530 / 5.5 ≈ 96.4 — между 90 и 90+14=104.
         $this->seedStockAndConsumption($product, stockCurrent: 530, stockInTransit: 0, avgDailyQty: 5);
 
         $result = $this->service->calculate($product);
 
-        $this->assertSame(StockStatus::Prepare, $result->status);
+        $this->assertSame(StockStatus::CanWait, $result->status);
+    }
+
+    /**
+     * Group C: target_stock_days = 60. Days_of_Supply = 385 / 5.5 = 70 — по срокам
+     * логистов это было бы ЗАКАЗАТЬ СЕЙЧАС (62 < 70 ≤ 90), но 70 уже выше собственного
+     * target группы C (60), поэтому статус — МОЖНО ПОДОЖДАТЬ.
+     */
+    public function test_below_delivery_threshold_but_above_group_target_is_can_wait(): void
+    {
+        $product = DimProduct::factory()->groupC()->create();
+        $this->seedStockAndConsumption($product, stockCurrent: 385, stockInTransit: 0, avgDailyQty: 5);
+
+        $result = $this->service->calculate($product);
+
+        $this->assertSame(StockStatus::CanWait, $result->status);
+    }
+
+    /**
+     * Без ABC-группы (target_stock_days = null) статус целиком определяется сроками
+     * логистов — сценарий «Стресс» добавляет stress_check_delay_days (14) к обоим
+     * срокам. Days_of_Supply = 1012 / 10.12 = 100: без сдвига это ПОДГОТОВИТЬ
+     * (90 < 100 ≤ 104), со сдвигом — ЗАКАЗАТЬ СЕЙЧАС (76 < 100 ≤ 104).
+     */
+    public function test_stress_scenario_extends_delivery_thresholds_by_stress_check_delay(): void
+    {
+        SysSetting::set('active_scenario', 'stress');
+        $product = DimProduct::factory()->create(['abc_group' => null]);
+        // current = last_month = 8 → base_max = 8. stress ×1.15 → 9.2. seasonal ×1.10 → 10.12.
+        $this->seedStockAndConsumption($product, stockCurrent: 1012, stockInTransit: 0, avgDailyQty: 8);
+
+        $result = $this->service->calculate($product);
+
+        $this->assertEqualsWithDelta(10.12, $result->dFinal, 0.0001);
+        $this->assertSame(StockStatus::OrderNow, $result->status);
     }
 
     public function test_safe_scenario_can_wait_status(): void
@@ -105,6 +143,23 @@ class ForecastCalculationServiceTest extends TestCase
         $result = $this->service->calculate($product);
 
         $this->assertSame(StockStatus::CanWait, $result->status);
+    }
+
+    /**
+     * ПОДГОТОВИТЬ достижим, когда target_stock_days группы настроен выше срока
+     * Валерия (в дефолтных сидах этого не бывает — см. комментарий в
+     * ForecastCalculationService::resolveStatus). Group B target поднят до 200,
+     * Days_of_Supply ≈ 96.4 — между 90 и 90+14=104, ниже нового target.
+     */
+    public function test_prepare_status_is_reachable_when_group_target_exceeds_slow_delivery_days(): void
+    {
+        SysSetting::set('abc_target_days_b', '200');
+        $product = DimProduct::factory()->groupB()->create();
+        $this->seedStockAndConsumption($product, stockCurrent: 530, stockInTransit: 0, avgDailyQty: 5);
+
+        $result = $this->service->calculate($product);
+
+        $this->assertSame(StockStatus::Prepare, $result->status);
     }
 
     public function test_minimal_scenario_applies_090_factor_to_base_average(): void
