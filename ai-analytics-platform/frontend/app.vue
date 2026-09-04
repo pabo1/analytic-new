@@ -190,12 +190,16 @@ async function ask(text?: string) {
         :aria-label="dark ? 'Включить светлую тему' : 'Включить тёмную тему'"
         @click="toggleTheme"
       >
-        <span v-if="dark">☀️</span>
-        <span v-else>🌙</span>
+        <svg v-if="dark" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M10 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm4.95 2.05a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM18 10a1 1 0 0 1-1 1h-1a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1ZM4.464 4.464a1 1 0 0 1 1.414 0l.707.707A1 1 0 1 1 5.17 6.585l-.707-.707a1 1 0 0 1 0-1.414ZM10 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 10a1 1 0 0 1-1 1H2a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1Zm1.879 3.536a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM10 16a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1Zm4.243-1.05a1 1 0 0 1 1.414 0l.707.707a1 1 0 1 1-1.414 1.414l-.707-.707a1 1 0 0 1 0-1.414Z"/>
+        </svg>
+        <svg v-else class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path d="M17.293 13.293A8 8 0 0 1 6.707 2.707a8.001 8.001 0 1 0 10.586 10.586Z"/>
+        </svg>
       </button>
     </header>
 
-    <main ref="scrollArea" class="flex-1 overflow-y-auto px-4 py-6">
+    <main ref="scrollArea" class="chat-scroll flex-1 overflow-y-auto px-4 py-6">
       <div class="mx-auto flex max-w-2xl flex-col gap-4">
         <div v-if="!historyLoading && messages.length === 0" class="py-10 text-center">
           <p class="text-gray-500 dark:text-gray-400">
@@ -239,3 +243,27 @@ async function ask(text?: string) {
     </footer>
   </div>
 </template>
+
+<style>
+/* Тонкий, некричащий скроллбар для ленты чата вместо стандартного толстого. */
+.chat-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(209 213 219) transparent; /* gray-300 */
+}
+.dark .chat-scroll {
+  scrollbar-color: rgb(55 65 81) transparent; /* gray-700 */
+}
+.chat-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chat-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(209 213 219);
+  border-radius: 9999px;
+}
+.dark .chat-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(55 65 81);
+}
+</style>
