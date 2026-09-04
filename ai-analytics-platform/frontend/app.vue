@@ -34,6 +34,29 @@ type HistoryRow = {
   error: boolean
 }
 
+/**
+ * crypto.randomUUID() требует secure context (HTTPS или именно localhost) -
+ * на голом HTTP по IP (текущий деплой без TLS, см. README) браузер эту
+ * функцию не даёт, и sessionId оставался пустым навсегда для вкладки. Фолбэк
+ * ниже не требует secure context и даёт валидный по формату UUID v4.
+ */
+function generateSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    try {
+      return crypto.randomUUID()
+    } catch {
+      /* insecure context - используем фолбэк ниже */
+    }
+  }
+
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+
+    return v.toString(16)
+  })
+}
+
 function toChatMessage(row: HistoryRow): ChatMessage {
   return {
     role: row.role,
@@ -63,7 +86,7 @@ onMounted(async () => {
     sessionId.value = ''
   }
   if (!sessionId.value) {
-    sessionId.value = crypto.randomUUID()
+    sessionId.value = generateSessionId()
     try {
       localStorage.setItem('ai_session_id', sessionId.value)
     } catch {
@@ -77,6 +100,8 @@ onMounted(async () => {
     })
     messages.value = history.map(toChatMessage)
     scrollToBottom()
+  } catch {
+    /* история - best effort, не должна блокировать чат */
   } finally {
     historyLoading.value = false
   }
@@ -104,6 +129,17 @@ async function scrollToBottom() {
 async function ask(text?: string) {
   const q = (text ?? question.value).trim()
   if (!q || loading.value) return
+
+  // Подстраховка: если onMounted почему-то не успел/не смог выставить sessionId
+  // (см. generateSessionId), не блокируем отправку - сгенерируем на месте.
+  if (!sessionId.value) {
+    sessionId.value = generateSessionId()
+    try {
+      localStorage.setItem('ai_session_id', sessionId.value)
+    } catch {
+      /* приватный режим - переживём без сохранения */
+    }
+  }
 
   messages.value.push({ role: 'user', text: q })
   question.value = ''
