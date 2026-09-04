@@ -1,0 +1,100 @@
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Console
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    ports:
+      - "8123:8123"   # HTTP-интерфейс (его же использует Cube)
+      - "9002:9000"   # native-протокол (clickhouse-client), 9000 занят MinIO
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+  cube:
+    image: cubejs/cube:v1.7.33
+    environment:
+      CUBEJS_DB_TYPE: clickhouse
+      CUBEJS_DB_HOST: clickhouse
+      CUBEJS_DB_PORT: 8123
+      CUBEJS_DB_NAME: ${CLICKHOUSE_DB}
+      CUBEJS_DB_USER: ${CLICKHOUSE_USER}
+      CUBEJS_DB_PASS: ${CLICKHOUSE_PASSWORD}
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET}
+      CUBEJS_DEV_MODE: "true"
+    volumes:
+      - ./cube/model:/cube/conf/model
+    ports:
+      - "4000:4000"   # REST API + Playground (dev mode)
+    depends_on:
+      - clickhouse
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+  n8n:
+    image: n8nio/n8n:2.37.9
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # нужен $env.GEMINI_API_KEY в Code/HTTP-нодах
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL}
+      N8N_WEBHOOK_URL: "http://localhost:5678/"
+      NODE_OPTIONS: "--max-old-space-size=896"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    ports:
+      - "5678:5678"   # UI + вебхуки
+    depends_on:
+      - cube
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
+
+volumes:
+  minio_data:
+  clickhouse_data:
+  n8n_data:
+
+networks:
+  internal:
+    name: ai_analytics_internal

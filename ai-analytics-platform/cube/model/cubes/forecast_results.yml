@@ -1,0 +1,43 @@
+# Семантический слой поверх ClickHouse-таблицы analytics.forecast_results
+# (внешняя S3-таблица над Parquet в MinIO, см. scripts/export_forecast_to_lake.sh).
+# Те же измерения, что и в whitelist NLQ-инструмента analytic-new
+# (app/Services/Nlq/AbstractToolCallingNlqProvider::toolSchema) - не случайно:
+# это одни и те же данные, просто через другой слой.
+
+cubes:
+  - name: forecast_results
+    sql_table: analytics.forecast_results
+
+    measures:
+      - name: count
+        type: count
+
+      - name: avg_days_of_supply
+        sql: days_of_supply
+        type: avg
+
+    dimensions:
+      - name: id
+        sql: id
+        type: number
+        primary_key: true
+
+      - name: product_name
+        sql: product_name
+        type: string
+
+      - name: abc_group
+        sql: abc_group
+        type: string
+
+      - name: status
+        sql: status
+        type: string
+
+      - name: logistician
+        sql: logistician
+        type: string
+
+      - name: calculated_at
+        sql: calculated_at
+        type: time
