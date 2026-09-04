@@ -92,12 +92,12 @@ services:
 
   frontend:
     build: ./frontend
-    environment:
-      LARAVEL_API_BASE_URL: "http://webserver/api"
+    # Laravel-URL (localhost:8090 / <LAN IP>:8090) считается в браузере из
+    # window.location - см. composables/useLaravelAuth.ts. Не нужен ни здесь,
+    # ни в сети ai_analytics_internal: браузер ходит в Laravel напрямую по
+    # опубликованному порту 8090, а не через контейнерную сеть.
     ports:
       - "3000:3000"
-    depends_on:
-      - n8n
     networks:
       - internal
     deploy:

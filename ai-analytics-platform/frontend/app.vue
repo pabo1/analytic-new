@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import { UnauthenticatedError, laravelFetch, logout as doLogout, redirectToLogin } from '~/composables/useLaravelAuth'
 
 type ChatMessage = {
   role: 'user' | 'assistant'
@@ -17,7 +18,6 @@ const loading = ref(false)
 const historyLoading = ref(true)
 const scrollArea = ref<HTMLElement | null>(null)
 const dark = ref(false)
-const sessionId = ref('')
 
 const suggestions = [
   'Сколько позиций в каждом статусе?',
@@ -32,29 +32,6 @@ type HistoryRow = {
   cube_query: { measures?: string[]; dimensions?: string[] } | null
   data: Record<string, unknown>[] | null
   error: boolean
-}
-
-/**
- * crypto.randomUUID() требует secure context (HTTPS или именно localhost) -
- * на голом HTTP по IP (текущий деплой без TLS, см. README) браузер эту
- * функцию не даёт, и sessionId оставался пустым навсегда для вкладки. Фолбэк
- * ниже не требует secure context и даёт валидный по формату UUID v4.
- */
-function generateSessionId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    try {
-      return crypto.randomUUID()
-    } catch {
-      /* insecure context - используем фолбэк ниже */
-    }
-  }
-
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-
-    return v.toString(16)
-  })
 }
 
 function toChatMessage(row: HistoryRow): ChatMessage {
@@ -78,30 +55,20 @@ onMounted(async () => {
   }
   applyTheme()
 
-  // Сессия - анонимный UUID в localStorage (п.2 ТЗ: "управление сессиями"
-  // без полноценной авторизации, см. ai-analytics-platform/README.md).
+  // История принадлежит авторизованному пользователю (Laravel-сессия,
+  // Sanctum SPA) - если сессии нет или истекла, отправляем на логин сразу,
+  // не показывая пустой чат.
   try {
-    sessionId.value = localStorage.getItem('ai_session_id') || ''
-  } catch {
-    sessionId.value = ''
-  }
-  if (!sessionId.value) {
-    sessionId.value = generateSessionId()
-    try {
-      localStorage.setItem('ai_session_id', sessionId.value)
-    } catch {
-      /* приватный режим - история просто не переживёт перезагрузку */
-    }
-  }
-
-  try {
-    const { messages: history } = await $fetch<{ messages: HistoryRow[] }>('/api/history', {
-      query: { sessionId: sessionId.value },
-    })
+    const { messages: history } = await laravelFetch<{ messages: HistoryRow[] }>('/api/ai/history')
     messages.value = history.map(toChatMessage)
     scrollToBottom()
-  } catch {
-    /* история - best effort, не должна блокировать чат */
+  } catch (e) {
+    if (e instanceof UnauthenticatedError) {
+      redirectToLogin()
+
+      return
+    }
+    /* история - best effort за пределами auth-ошибки, не блокируем чат */
   } finally {
     historyLoading.value = false
   }
@@ -130,29 +97,18 @@ async function ask(text?: string) {
   const q = (text ?? question.value).trim()
   if (!q || loading.value) return
 
-  // Подстраховка: если onMounted почему-то не успел/не смог выставить sessionId
-  // (см. generateSessionId), не блокируем отправку - сгенерируем на месте.
-  if (!sessionId.value) {
-    sessionId.value = generateSessionId()
-    try {
-      localStorage.setItem('ai_session_id', sessionId.value)
-    } catch {
-      /* приватный режим - переживём без сохранения */
-    }
-  }
-
   messages.value.push({ role: 'user', text: q })
   question.value = ''
   loading.value = true
   scrollToBottom()
 
   try {
-    const res = await $fetch<{
+    const res = await laravelFetch<{
       comment: string
       visualization: 'bar' | 'pie' | 'table'
       cube_query: { measures: string[]; dimensions: string[] }
       data: Record<string, unknown>[]
-    }>('/api/ask', { method: 'POST', body: { question: q, sessionId: sessionId.value } })
+    }>('/api/ai/ask', { method: 'POST', body: JSON.stringify({ question: q }) })
 
     messages.value.push({
       role: 'assistant',
@@ -162,10 +118,15 @@ async function ask(text?: string) {
       dimensionKey: res.cube_query?.dimensions?.[0],
       measureKey: res.cube_query?.measures?.[0],
     })
-  } catch (e: any) {
+  } catch (e) {
+    if (e instanceof UnauthenticatedError) {
+      redirectToLogin()
+
+      return
+    }
     messages.value.push({
       role: 'assistant',
-      text: e?.data?.statusMessage || e?.message || 'Не удалось получить ответ. Попробуйте ещё раз.',
+      text: e instanceof Error ? e.message : 'Не удалось получить ответ. Попробуйте ещё раз.',
       error: true,
     })
   } finally {
@@ -184,19 +145,28 @@ async function ask(text?: string) {
         <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white">AI</span>
         <span>AI-Аналитика</span>
       </div>
-      <button
-        type="button"
-        class="rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-        :aria-label="dark ? 'Включить светлую тему' : 'Включить тёмную тему'"
-        @click="toggleTheme"
-      >
-        <svg v-if="dark" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M10 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm4.95 2.05a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM18 10a1 1 0 0 1-1 1h-1a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1ZM4.464 4.464a1 1 0 0 1 1.414 0l.707.707A1 1 0 1 1 5.17 6.585l-.707-.707a1 1 0 0 1 0-1.414ZM10 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 10a1 1 0 0 1-1 1H2a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1Zm1.879 3.536a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM10 16a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1Zm4.243-1.05a1 1 0 0 1 1.414 0l.707.707a1 1 0 1 1-1.414 1.414l-.707-.707a1 1 0 0 1 0-1.414Z"/>
-        </svg>
-        <svg v-else class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M17.293 13.293A8 8 0 0 1 6.707 2.707a8.001 8.001 0 1 0 10.586 10.586Z"/>
-        </svg>
-      </button>
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+          :aria-label="dark ? 'Включить светлую тему' : 'Включить тёмную тему'"
+          @click="toggleTheme"
+        >
+          <svg v-if="dark" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M10 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm4.95 2.05a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM18 10a1 1 0 0 1-1 1h-1a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1ZM4.464 4.464a1 1 0 0 1 1.414 0l.707.707A1 1 0 1 1 5.17 6.585l-.707-.707a1 1 0 0 1 0-1.414ZM10 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 10a1 1 0 0 1-1 1H2a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1Zm1.879 3.536a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM10 16a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1Zm4.243-1.05a1 1 0 0 1 1.414 0l.707.707a1 1 0 1 1-1.414 1.414l-.707-.707a1 1 0 0 1 0-1.414Z"/>
+          </svg>
+          <svg v-else class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path d="M17.293 13.293A8 8 0 0 1 6.707 2.707a8.001 8.001 0 1 0 10.586 10.586Z"/>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+          @click="doLogout()"
+        >
+          Выйти
+        </button>
+      </div>
     </header>
 
     <main ref="scrollArea" class="chat-scroll flex-1 overflow-y-auto px-4 py-6">
