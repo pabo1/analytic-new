@@ -42,6 +42,12 @@ curl -X POST http://localhost:5678/webhook/ask \
 JSON (`comment`, `cube_query`, `visualization`) → n8n валидирует структуру →
 шлёт `cube_query` в Cube `/load` → возвращает готовый payload с данными.
 
+Промпт также передаёт словарь допустимых значений строковых измерений
+(`status`, `logistician`, `abc_group` → App\Enums\StockStatus/Logistician на
+стороне analytic-new) - без него Gemini иногда фильтровал по русской метке
+вопроса ("СРОЧНО") вместо реального значения в БД ("urgent"), и `data`
+приходил пустым.
+
 Workflow лежит в `n8n/workflows/ai-analytics-agent.json`, импортируется:
 ```bash
 docker exec ai-analytics-platform-n8n-1 n8n import:workflow --input=/workflows/ai-analytics-agent.json
@@ -98,11 +104,3 @@ ClickHouse-таблицу `analytics.forecast_results` поверх него (`E
 - Локальный/open-source LLM — используется облачный Gemini (тот же ключ, что
   и в NLQ-прототипе `analytic-new`)
 
-## Известное ограничение Cube-схемы
-
-Иногда Gemini пытается фильтровать `status` по русской метке ("СРОЧНО")
-вместо реального значения в БД (`urgent`) - схема отдаёт LLM только имена
-полей, не список допустимых значений строковых измерений. Не критично для
-group-by-запросов (работают), но фильтры по конкретному статусу текстом
-могут возвращать пустые `data`. Не чинил - не по теме коммита, который это
-нашёл (Core API).
