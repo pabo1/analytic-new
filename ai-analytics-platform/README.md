@@ -61,19 +61,27 @@ http://localhost:3000 — чат: prompt box, skeleton-заглушка на в�
 динамический рендер таблицы/ECharts (`bar`/`pie`) под комментарием агента,
 история подгружается при открытии страницы.
 
-Ходит не в n8n напрямую, а через свои серверные роуты (`server/api/ask.post.ts`,
-`server/api/history.get.ts`), которые проксируют в **Core API** (Laravel,
-`analytic-new/routes/api.php`) - `POST /api/ai/ask`, `GET /api/ai/history`.
+Ходит не в n8n напрямую и не через свой серверный роут, а **прямо из
+браузера** в Core API (`http://<host>:8090/api/ai/*`) с cookie-сессией
+(Sanctum SPA, см. `composables/useLaravelAuth.ts`) - без сессии Laravel
+отдаёт 401/419, фронт редиректит на `/login` на самом Laravel.
+
+## Авторизация
+
+Вход только по логину/паролю + обязательному TOTP (Laravel Fortify,
+`analytic-new`) - без подтверждённой двухфакторки дальше `/two-factor-setup`
+не пускает ни дашборд iiko, ни `/api/ai/*` (общий middleware `auth` +
+`two-factor-enabled`). Один admin-аккаунт через сидер (`UserSeeder`),
+публичной регистрации нет. Подробности и грабли (storage-права,
+`$slot` vs `@yield`, statefulApi()) - в истории коммитов `analytic-new`.
 
 ## Core API (Laravel, в analytic-new)
 
 `app/Http/Controllers/Api/AiAgentController.php` + `app/Services/AiAnalytics/`:
 принимает вопрос, сохраняет обе стороны диалога в `ai_chat_messages`
-(п.2 ТЗ: "история чатов"), маршрутизирует в n8n через `N8nAgentClient`, саму
-логику агента (Cube-запрос, вызов LLM) не дублирует.
-
-Сессия - анонимный UUID с фронта (`localStorage`), не пользователь: полноценной
-авторизации ещё нет (это следующий шаг, если понадобится).
+(п.2 ТЗ: "история чатов", теперь на `user_id`, не анонимный UUID),
+маршрутизирует в n8n через `N8nAgentClient`, саму логику агента (Cube-запрос,
+вызов LLM) не дублирует.
 
 Сеть: `app` и `webserver` (analytic-new) присоединены ко второй сети
 `ai_analytics_internal` (внешняя, `external: true` в `analytic-new/docker-compose.yml`)
@@ -98,9 +106,11 @@ ClickHouse-таблицу `analytics.forecast_results` поверх него (`E
 
 ## Что сознательно не сделано
 
-- **Реальная авторизация** — сессия анонимная (UUID в localStorage), логина/
-  пользователей нет
 - Публичный домен / Traefik / Nginx reverse proxy — только локальные порты
+  (важно: `SANCTUM_STATEFUL_DOMAINS`/`AI_ANALYTICS_CORS_ORIGINS` в
+  `analytic-new/.env` жёстко перечисляют текущие хосты — при переезде на
+  домен их нужно будет дополнить)
 - Локальный/open-source LLM — используется облачный Gemini (тот же ключ, что
   и в NLQ-прототипе `analytic-new`)
+- Несколько пользователей / роли — сейчас один admin-аккаунт
 
