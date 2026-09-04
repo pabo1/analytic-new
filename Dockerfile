@@ -1,3 +1,15 @@
+# Фронтенд-ассеты (Tailwind/Vite) - раньше этого стейджа не было вообще,
+# в public/build лежало то, что собрали руками до контейнеризации. Из-за
+# этого новые Blade-вьюхи (логин, 2FA) рендерились совсем без стилей -
+# Tailwind v4 сканирует классы из исходников на build, а не во время выдачи.
+FROM node:22.23.2-alpine AS assets
+WORKDIR /app
+RUN npm install -g npm@latest
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
 FROM php:8.4-fpm-alpine
 
 RUN apk add --no-cache \
@@ -18,6 +30,7 @@ COPY composer.json composer.lock ./
 RUN composer install --no-scripts --no-autoloader --prefer-dist
 
 COPY . .
+COPY --from=assets /app/public/build ./public/build
 RUN composer dump-autoload --optimize
 
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
