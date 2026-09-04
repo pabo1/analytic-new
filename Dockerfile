@@ -30,9 +30,17 @@ COPY composer.json composer.lock ./
 RUN composer install --no-scripts --no-autoloader --prefer-dist
 
 COPY . .
-COPY --from=assets /app/public/build ./public/build
+# Не прямо в public/build - webserver (nginx) раздаёт этот путь из отдельного
+# тома (docker-compose.yml), который на каждом старте синхронизирует
+# docker/app-entrypoint.sh. Класть готовое сюда и надеяться, что volume сам
+# заберёт новое содержимое, - именно то, что уже подвело с storage/.
+COPY --from=assets /app/public/build ./public/build-image
 RUN composer dump-autoload --optimize
 
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 
+COPY docker/app-entrypoint.sh /usr/local/bin/app-entrypoint.sh
+RUN chmod +x /usr/local/bin/app-entrypoint.sh
+
+ENTRYPOINT ["app-entrypoint.sh"]
 CMD ["php-fpm"]
