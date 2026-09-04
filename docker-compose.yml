@@ -3,7 +3,12 @@ services:
     build: .
     env_file: .env
     volumes:
-      - ./storage:/var/www/html/storage
+      # Именованный том, не host bind-mount: bind-mount приносит владельца с
+      # хоста (drawberry, uid 1000), а www-data в контейнере - uid 82, писать
+      # не может (дважды уже ловили tempnam()/500 на этом). Именованный том
+      # при первом создании копирует содержимое из образа - с уже верным
+      # chown www-data из Dockerfile.
+      - app_storage:/var/www/html/storage
     networks:
       - internal
       - ai_analytics   # Core API -> n8n (ai-analytics-platform), см. п.2 ТЗ AI-Аналитики
@@ -56,6 +61,7 @@ services:
 
 volumes:
   db_data:
+  app_storage:
 
 networks:
   internal:

@@ -10,7 +10,7 @@ class AiChatMessage extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'session_id',
+        'user_id',
         'role',
         'text',
         'visualization',

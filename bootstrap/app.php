@@ -15,6 +15,15 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(HandleCors::class);
+
+        // Nuxt-фронт (ai-analytics-platform) - отдельный ориджин (порт 3000),
+        // но авторизуется той же Laravel-сессией по cookie, не токеном:
+        // делает /api/* "stateful" для доменов из SANCTUM_STATEFUL_DOMAINS.
+        $middleware->statefulApi();
+
+        $middleware->alias([
+            'two-factor-enabled' => \App\Http\Middleware\EnsureTwoFactorIsEnabled::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

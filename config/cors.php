@@ -5,11 +5,15 @@ return [
     /*
     |--------------------------------------------------------------------------
     | CORS - фронт AI-Аналитики (Nuxt, ai-analytics-platform/frontend) на
-    | отдельном порту/хосте, ходит сюда через свой серверный роут /api/ai/*.
+    | отдельном порту (3000), ходит сюда напрямую из браузера с cookie-сессией
+    | (Sanctum SPA, см. bootstrap/app.php statefulApi() + config/sanctum.php),
+    | не через свой серверный роут - поэтому credentials обязательны, а
+    | allowed_origins не может быть "*" (браузер credentialed-запросы с
+    | wildcard-origin не пропускает).
     |--------------------------------------------------------------------------
     */
 
-    'paths' => ['api/*'],
+    'paths' => ['api/*', 'sanctum/csrf-cookie', 'login', 'logout', 'two-factor-challenge', 'user/two-factor-authentication'],
 
     'allowed_methods' => ['*'],
 
@@ -23,6 +27,6 @@ return [
 
     'max_age' => 0,
 
-    'supports_credentials' => false,
+    'supports_credentials' => true,
 
 ];

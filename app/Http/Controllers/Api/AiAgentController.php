@@ -14,8 +14,8 @@ use Illuminate\Http\Request;
  * n8n, сохраняет обе стороны диалога в историю. Саму логику агента
  * (перевод в Cube-запрос, вызов LLM) не дублирует - см. N8nAgentClient.
  *
- * Сессия - анонимный UUID с фронта (localStorage), не пользователь: полноценной
- * авторизации в Core API пока нет (см. ai-analytics-platform/README.md).
+ * Требует авторизованного пользователя (маршрут под auth+two-factor-enabled,
+ * см. routes/api.php) - история привязана к user_id, не к анонимной сессии.
  */
 class AiAgentController extends Controller
 {
@@ -24,12 +24,13 @@ class AiAgentController extends Controller
     public function ask(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'session_id' => ['required', 'uuid'],
             'question' => ['required', 'string', 'max:2000'],
         ]);
 
+        $userId = $request->user()->id;
+
         AiChatMessage::create([
-            'session_id' => $validated['session_id'],
+            'user_id' => $userId,
             'role' => 'user',
             'text' => $validated['question'],
         ]);
@@ -38,7 +39,7 @@ class AiAgentController extends Controller
             $answer = $this->agent->ask($validated['question']);
         } catch (AiAgentException $e) {
             $message = AiChatMessage::create([
-                'session_id' => $validated['session_id'],
+                'user_id' => $userId,
                 'role' => 'assistant',
                 'text' => $e->getMessage(),
                 'error' => true,
@@ -54,7 +55,7 @@ class AiAgentController extends Controller
         }
 
         AiChatMessage::create([
-            'session_id' => $validated['session_id'],
+            'user_id' => $userId,
             'role' => 'assistant',
             'text' => $answer->comment,
             'visualization' => $answer->visualization,
@@ -72,12 +73,8 @@ class AiAgentController extends Controller
 
     public function history(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'session_id' => ['required', 'uuid'],
-        ]);
-
         $messages = AiChatMessage::query()
-            ->where('session_id', $validated['session_id'])
+            ->where('user_id', $request->user()->id)
             ->orderBy('created_at')
             ->get([
                 'role', 'text', 'visualization', 'cube_query', 'data', 'error', 'created_at',
