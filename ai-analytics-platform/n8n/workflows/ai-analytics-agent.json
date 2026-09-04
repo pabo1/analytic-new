@@ -89,12 +89,13 @@
       "name": "Query Cube",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [900, 0]
+      "position": [900, 0],
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "const cubeResponse = $input.first().json;\nconst llm = $('Parse LLM JSON').first().json;\n\nreturn [{\n  json: {\n    comment: llm.comment,\n    visualization: llm.visualization,\n    cube_query: llm.cube_query,\n    data: cubeResponse.data || [],\n  },\n}];\n"
+        "jsCode": "// Query Cube настроен onError: continueRegularOutput - если LLM корректно\n// решил, что вопрос не про эти данные, и вернул пустой cube_query (как и\n// просит системный промпт), Cube отвечает 400 (\"Query should contain either\n// measures, dimensions...\"). Тут это не падение, а штатный случай: просто\n// отдаём comment пользователю без данных, а не роняем весь webhook.\nconst cubeResponse = $input.first().json;\nconst llm = $('Parse LLM JSON').first().json;\n\nreturn [{\n  json: {\n    comment: llm.comment,\n    visualization: llm.visualization,\n    cube_query: llm.cube_query,\n    data: cubeResponse.data || [],\n  },\n}];\n"
       },
       "id": "build_response",
       "name": "Build Response",
