@@ -141,11 +141,17 @@ async function ask(text?: string) {
     <header
       class="flex h-14 shrink-0 items-center justify-between border-b border-gray-200 px-4 dark:border-gray-800"
     >
-      <div class="flex items-center gap-2 font-semibold">
+      <a href="/" class="flex items-center gap-2 font-semibold hover:opacity-80">
         <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white">AI</span>
         <span>AI-Аналитика</span>
-      </div>
+      </a>
       <div class="flex items-center gap-1">
+        <a
+          href="/"
+          class="rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+        >
+          Дашборд iiko
+        </a>
         <button
           type="button"
           class="rounded-full p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"

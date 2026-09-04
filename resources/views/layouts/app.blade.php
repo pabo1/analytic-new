@@ -69,6 +69,12 @@
                             wire:navigate
                             class="rounded-full px-3 py-1.5 text-sm font-medium transition-colors {{ request()->routeIs('settings') ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-400' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100' }}"
                         >Настройки</a>
+                        {{-- Отдельное Nuxt-приложение за тем же nginx (см. docker/nginx.conf) -
+                             обычная ссылка, не wire:navigate (тот - только для Livewire-страниц). --}}
+                        <a
+                            href="/ai-analytics/"
+                            class="rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
+                        >AI-Аналитика</a>
                     </div>
                 </div>
 

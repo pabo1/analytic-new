@@ -1,14 +1,7 @@
-// Sanctum SPA-аутентификация: Nuxt (порт 3000) и Laravel Core API (порт 8090)
-// на одном хосте, но разных портах - "разный ориджин" для CORS, но "тот же
-// сайт" для cookie (SameSite игнорирует порт). Laravel-сессия из Fortify-логина
-// читается отсюда напрямую браузером - без прокси через Nuxt-сервер, иначе
-// cookie браузера просто не участвовали бы в запросе.
-
-export function laravelOrigin(): string {
-  if (typeof window === 'undefined') return ''
-
-  return `${window.location.protocol}//${window.location.hostname}:8090`
-}
+// Laravel Core API теперь за тем же портом (nginx проксирует /ai-analytics/
+// сюда, см. analytic-new/docker/nginx.conf) - обычные same-origin запросы,
+// без CORS. Sanctum SPA (statefulApi()) всё ещё нужен на стороне Laravel:
+// /api/* сам по себе не стартует сессию без него, независимо от ориджина.
 
 function getCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'))
@@ -18,22 +11,23 @@ function getCookie(name: string): string | null {
 
 /** Sanctum ставит XSRF-TOKEN только после захода на /sanctum/csrf-cookie. */
 export async function ensureCsrfCookie(): Promise<void> {
-  await fetch(`${laravelOrigin()}/sanctum/csrf-cookie`, { credentials: 'include' })
+  await fetch('/sanctum/csrf-cookie', { credentials: 'include' })
 }
 
 export class UnauthenticatedError extends Error {}
 
 /**
- * Обёртка над fetch к Laravel: cookie-сессия + CSRF-заголовок. На 401/419
- * (не залогинен / протухший CSRF) кидает UnauthenticatedError - разбирается
- * на уровне вызывающего кода (обычно редирект на /login).
+ * Обёртка над fetch к Laravel: CSRF-заголовок (cookie-сессия и так летит
+ * автоматически - same-origin). На 401/419 (не залогинен / протухший CSRF)
+ * кидает UnauthenticatedError - разбирается на уровне вызывающего кода
+ * (обычно редирект на /login).
  */
 export async function laravelFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!getCookie('XSRF-TOKEN')) {
     await ensureCsrfCookie()
   }
 
-  const res = await fetch(`${laravelOrigin()}${path}`, {
+  const res = await fetch(path, {
     ...options,
     credentials: 'include',
     headers: {
@@ -59,7 +53,7 @@ export async function laravelFetch<T>(path: string, options: RequestInit = {}): 
 /** Редирект на Fortify-логин с возвратом обратно сюда после входа. */
 export function redirectToLogin(): void {
   const redirect = encodeURIComponent(window.location.href)
-  window.location.href = `${laravelOrigin()}/login?redirect=${redirect}`
+  window.location.href = `/login?redirect=${redirect}`
 }
 
 export async function logout(): Promise<void> {
@@ -67,7 +61,7 @@ export async function logout(): Promise<void> {
   if (!getCookie('XSRF-TOKEN')) {
     await ensureCsrfCookie()
   }
-  await fetch(`${laravelOrigin()}/logout`, {
+  await fetch('/logout', {
     method: 'POST',
     credentials: 'include',
     headers: { 'X-XSRF-TOKEN': getCookie('XSRF-TOKEN') ?? '' },
