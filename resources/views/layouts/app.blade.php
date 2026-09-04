@@ -8,23 +8,36 @@
     @livewireStyles
     <script>
         // Синхронно, до первой отрисовки — чтобы не мигало не той темой при загрузке.
-        (function () {
+        // Класс на <html> ставим и здесь (до Alpine), и в alpine:init/livewire:navigated
+        // ниже — иначе при переходе по вкладкам через wire:navigate сервер перерисовывает
+        // <html> без класса dark (он серверу неизвестен, это чисто клиентское состояние),
+        // и тема слетает на светлую при каждой навигации.
+        function iikoResolveDark() {
             var stored = localStorage.getItem('theme');
             var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (stored === 'dark' || (!stored && prefersDark)) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
+            return stored === 'dark' || (!stored && prefersDark);
+        }
+        if (iikoResolveDark()) {
+            document.documentElement.classList.add('dark');
+        }
+        document.addEventListener('alpine:init', () => {
+            // Store, а не x-data на <body>: <body> пересоздаётся при каждом
+            // wire:navigate, а Alpine.store живёt в JS и переживает морфинг DOM.
+            Alpine.store('theme', {
+                dark: document.documentElement.classList.contains('dark'),
+                toggle() {
+                    this.dark = !this.dark;
+                    document.documentElement.classList.toggle('dark', this.dark);
+                    localStorage.setItem('theme', this.dark ? 'dark' : 'light');
+                },
+            });
+        });
+        document.addEventListener('livewire:navigated', () => {
+            document.documentElement.classList.toggle('dark', Alpine.store('theme').dark);
+        });
     </script>
 </head>
-<body
-    x-data="{ dark: document.documentElement.classList.contains('dark') }"
-    x-init="$watch('dark', value => {
-        document.documentElement.classList.toggle('dark', value);
-        localStorage.setItem('theme', value ? 'dark' : 'light');
-    })"
-    class="h-full bg-gray-50 text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100"
->
+<body class="h-full bg-gray-50 text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100">
     <div class="min-h-full">
         <nav class="sticky top-0 z-10 border-b border-gray-200 bg-white/80 backdrop-blur-sm dark:border-gray-800 dark:bg-gray-950/80">
             <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -61,14 +74,14 @@
 
                 <button
                     type="button"
-                    @click="dark = !dark"
+                    @click="$store.theme.toggle()"
                     class="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-                    :aria-label="dark ? 'Включить светлую тему' : 'Включить тёмную тему'"
+                    :aria-label="$store.theme.dark ? 'Включить светлую тему' : 'Включить тёмную тему'"
                 >
-                    <svg x-show="!dark" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <svg x-show="!$store.theme.dark" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path d="M17.293 13.293A8 8 0 0 1 6.707 2.707a8.001 8.001 0 1 0 10.586 10.586Z" />
                     </svg>
-                    <svg x-show="dark" x-cloak class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <svg x-show="$store.theme.dark" x-cloak class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path d="M10 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1Zm4.95 2.05a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM18 10a1 1 0 0 1-1 1h-1a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1ZM4.464 4.464a1 1 0 0 1 1.414 0l.707.707A1 1 0 1 1 5.17 6.585l-.707-.707a1 1 0 0 1 0-1.414ZM10 6a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4 10a1 1 0 0 1-1 1H2a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1Zm1.879 3.536a1 1 0 0 1 0 1.414l-.707.707a1 1 0 1 1-1.414-1.414l.707-.707a1 1 0 0 1 1.414 0ZM10 16a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1Zm4.243-1.05a1 1 0 0 1 1.414 0l.707.707a1 1 0 1 1-1.414 1.414l-.707-.707a1 1 0 0 1 0-1.414Z" />
                     </svg>
                 </button>
