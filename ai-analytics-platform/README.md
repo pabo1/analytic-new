@@ -15,7 +15,7 @@ Data-слои — отдельный проект от `analytic-new` (iiko-ав
 | OLAP | ClickHouse, читает Parquet из MinIO через `S3()` | 8123 (HTTP), 9002 (native) |
 | Семантический слой | Cube.dev | 4000 (REST API + Playground) |
 | AI-оркестрация | n8n (workflow `AI Analytics Agent`, вебхук `/webhook/ask`) + Gemini API | 5678 |
-| Фронтенд | Nuxt 3 + Vue + Tailwind + ECharts, чат-интерфейс | 3000 |
+| Фронтенд | Nuxt 3 + Vue + Tailwind + ECharts, чат-интерфейс | 8090 (`/ai-analytics/`, за nginx analytic-new — см. ниже) |
 
 ## Запуск
 
@@ -57,14 +57,20 @@ docker compose restart n8n   # обязательно - активация тр�
 
 ## Фронтенд (Nuxt 3)
 
-http://localhost:3000 — чат: prompt box, skeleton-заглушка на время ответа,
-динамический рендер таблицы/ECharts (`bar`/`pie`) под комментарием агента,
-история подгружается при открытии страницы.
+http://localhost:8090/ai-analytics/ — чат: prompt box, skeleton-заглушка на
+время ответа, динамический рендер таблицы/ECharts (`bar`/`pie`) под
+комментарием агента, история подгружается при открытии страницы.
+
+Свой порт (3000) наружу не публикуется — `analytic-new/webserver` (nginx)
+проксирует `/ai-analytics/*` на `frontend:3000` по имени сервиса внутри сети
+`ai_analytics_internal` (см. `analytic-new/docker/nginx.conf`). Один порт на
+весь продукт, а не два. `nuxt.config.ts` → `app.baseURL: '/ai-analytics/'`
+обязателен для этого — иначе Nuxt сгенерирует ссылки на ассеты от корня.
 
 Ходит не в n8n напрямую и не через свой серверный роут, а **прямо из
-браузера** в Core API (`http://<host>:8090/api/ai/*`) с cookie-сессией
-(Sanctum SPA, см. `composables/useLaravelAuth.ts`) - без сессии Laravel
-отдаёт 401/419, фронт редиректит на `/login` на самом Laravel.
+браузера** в Core API (`/api/ai/*`, тот же ориджин — CORS не нужен) с
+cookie-сессией (Sanctum SPA, см. `composables/useLaravelAuth.ts`) - без
+сессии Laravel отдаёт 401/419, фронт редиректит на `/login`.
 
 ## Авторизация
 
