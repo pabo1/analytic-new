@@ -93,7 +93,7 @@ services:
   frontend:
     build: ./frontend
     environment:
-      N8N_WEBHOOK_BASE_URL: "http://n8n:5678/webhook/ask"
+      LARAVEL_API_BASE_URL: "http://webserver/api"
     ports:
       - "3000:3000"
     depends_on:

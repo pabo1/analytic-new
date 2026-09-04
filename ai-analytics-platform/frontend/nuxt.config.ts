@@ -10,7 +10,9 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     // Только на сервере (Nuxt server route) - в браузер не попадает.
-    n8nWebhookUrl: process.env.N8N_WEBHOOK_BASE_URL || 'http://n8n:5678/webhook/ask',
+    // Core API (analytic-new/Laravel) маршрутизирует в n8n и пишет историю -
+    // фронт больше не ходит в n8n напрямую (см. п.2 ТЗ).
+    laravelApiBaseUrl: process.env.LARAVEL_API_BASE_URL || 'http://webserver/api',
   },
   nitro: {
     preset: 'node-server',

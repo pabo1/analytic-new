@@ -14,8 +14,10 @@ type ChatMessage = {
 const messages = ref<ChatMessage[]>([])
 const question = ref('')
 const loading = ref(false)
+const historyLoading = ref(true)
 const scrollArea = ref<HTMLElement | null>(null)
 const dark = ref(false)
+const sessionId = ref('')
 
 const suggestions = [
   'Сколько позиций в каждом статусе?',
@@ -23,7 +25,28 @@ const suggestions = [
   'Сколько позиций в группе A?',
 ]
 
-onMounted(() => {
+type HistoryRow = {
+  role: 'user' | 'assistant'
+  text: string
+  visualization: string | null
+  cube_query: { measures?: string[]; dimensions?: string[] } | null
+  data: Record<string, unknown>[] | null
+  error: boolean
+}
+
+function toChatMessage(row: HistoryRow): ChatMessage {
+  return {
+    role: row.role,
+    text: row.text,
+    visualization: (row.visualization as ChatMessage['visualization']) ?? undefined,
+    data: row.data ?? undefined,
+    dimensionKey: row.cube_query?.dimensions?.[0],
+    measureKey: row.cube_query?.measures?.[0],
+    error: row.error,
+  }
+}
+
+onMounted(async () => {
   try {
     const stored = localStorage.getItem('theme')
     dark.value = stored === 'dark' || (!stored && window.matchMedia('(prefers-color-scheme: dark)').matches)
@@ -31,6 +54,32 @@ onMounted(() => {
     dark.value = false
   }
   applyTheme()
+
+  // Сессия - анонимный UUID в localStorage (п.2 ТЗ: "управление сессиями"
+  // без полноценной авторизации, см. ai-analytics-platform/README.md).
+  try {
+    sessionId.value = localStorage.getItem('ai_session_id') || ''
+  } catch {
+    sessionId.value = ''
+  }
+  if (!sessionId.value) {
+    sessionId.value = crypto.randomUUID()
+    try {
+      localStorage.setItem('ai_session_id', sessionId.value)
+    } catch {
+      /* приватный режим - история просто не переживёт перезагрузку */
+    }
+  }
+
+  try {
+    const { messages: history } = await $fetch<{ messages: HistoryRow[] }>('/api/history', {
+      query: { sessionId: sessionId.value },
+    })
+    messages.value = history.map(toChatMessage)
+    scrollToBottom()
+  } finally {
+    historyLoading.value = false
+  }
 })
 
 function applyTheme() {
@@ -67,7 +116,7 @@ async function ask(text?: string) {
       visualization: 'bar' | 'pie' | 'table'
       cube_query: { measures: string[]; dimensions: string[] }
       data: Record<string, unknown>[]
-    }>('/api/ask', { method: 'POST', body: { question: q } })
+    }>('/api/ask', { method: 'POST', body: { question: q, sessionId: sessionId.value } })
 
     messages.value.push({
       role: 'assistant',
@@ -112,7 +161,7 @@ async function ask(text?: string) {
 
     <main ref="scrollArea" class="flex-1 overflow-y-auto px-4 py-6">
       <div class="mx-auto flex max-w-2xl flex-col gap-4">
-        <div v-if="messages.length === 0" class="py-10 text-center">
+        <div v-if="!historyLoading && messages.length === 0" class="py-10 text-center">
           <p class="text-gray-500 dark:text-gray-400">
             Спросите про данные автозаказа — например:
           </p>
