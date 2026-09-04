@@ -90,6 +90,21 @@ services:
         limits:
           memory: 1.5G
 
+  frontend:
+    build: ./frontend
+    environment:
+      N8N_WEBHOOK_BASE_URL: "http://n8n:5678/webhook/ask"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - n8n
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
 volumes:
   minio_data:
   clickhouse_data:

@@ -1,4 +1,4 @@
-# AI-Аналитика — Этап 1+2 (PoC)
+# AI-Аналитика — Этап 1-3 (PoC)
 
 Слои платформы «AI-Аналитика» (аналог MS Fabric) из ТЗ: Data Lake, OLAP,
 семантический слой и AI-агент (n8n + облачный Gemini — без локального LLM,
@@ -14,6 +14,7 @@
 | OLAP | ClickHouse, читает Parquet из MinIO через `S3()` | 8123 (HTTP), 9002 (native) |
 | Семантический слой | Cube.dev | 4000 (REST API + Playground) |
 | AI-оркестрация | n8n (workflow `AI Analytics Agent`, вебхук `/webhook/ask`) + Gemini API | 5678 |
+| Фронтенд | Nuxt 3 + Vue + Tailwind + ECharts, чат-интерфейс | 3000 |
 
 ## Запуск
 
@@ -47,6 +48,18 @@ docker exec ai-analytics-platform-n8n-1 n8n publish:workflow --id=ai-analytics-a
 docker compose restart n8n   # обязательно - активация требует рестарта
 ```
 
+## Фронтенд (Nuxt 3)
+
+http://localhost:3000 — чат: prompt box, skeleton-заглушка на время ответа,
+динамический рендер таблицы/ECharts (`bar`/`pie`) под комментарием агента,
+в зависимости от `visualization` в ответе.
+
+Дёргает не n8n напрямую из браузера, а свой серверный роут
+`server/api/ask.post.ts` (Nuxt/Nitro), который проксирует на
+`N8N_WEBHOOK_BASE_URL` - так URL/сеть n8n не палятся в браузере. Это временная
+замена Laravel Core API (п.2 ТЗ: "авторизация, история чатов, маршрутизация в
+n8n") - когда он появится, поменять один этот роут, фронт не тронуть.
+
 ## Откуда данные
 
 `scripts/export_forecast_to_lake.sh` тянет `fact_forecast_results` из Postgres
@@ -61,11 +74,10 @@ ClickHouse-таблицу `analytics.forecast_results` поверх него (`E
 `abc_group`, `logistician`), что и в whitelist NLQ-инструмента `analytic-new`
 (`app/Services/Nlq/AbstractToolCallingNlqProvider`) — те же данные, другой слой.
 
-## Что сознательно не сделано (Этап 3+ ТЗ)
+## Что сознательно не сделано
 
-- Nuxt 3 / Vue / ECharts фронтенд — не разворачивался, только Cube Playground
-  и прямой вызов вебхука n8n; фронт как чат-интерфейс имеет смысл строить,
-  когда есть что показывать пользователю кроме curl
+- **Laravel Core API** (п.2 ТЗ) — фронт идёт в n8n напрямую через свой серверный
+  роут; авторизации, сессий и истории чатов нет
 - Публичный домен / Traefik / Nginx reverse proxy — только локальные порты
 - Локальный/open-source LLM — используется облачный Gemini (тот же ключ, что
   и в NLQ-прототипе `analytic-new`)
