@@ -162,13 +162,17 @@ return [
     */
 
     // Регистрации нет намеренно - один заведённый через сидер admin-аккаунт
-    // (см. database/seeders/UserSeeder.php), без публичной формы регистрации.
-    // Сброс пароля по почте тоже нет - MAIL_MAILER=log, письма никуда не уходят;
-    // пароль меняется из профиля (updatePasswords) уже залогиненным пользователем.
+    // (см. database/seeders/UserSeeder.php), без публичной формы регистрации,
+    // пользователей заводит только админ (php artisan tinker / сидер).
+    // Сброс пароля по почте включён (2026-09-07) для случая "забыл пароль,
+    // админ недоступен" - но пока MAIL_MAILER=log в .env, письма со ссылкой
+    // сброса пишутся только в лог-файл контейнера, реально пользователю не
+    // приходят. Нужен настоящий SMTP в .env, прежде чем это заработает "вживую".
     // Passkeys не подключали - двухфакторка нужна была именно TOTP-приложением.
     'features' => [
         Features::updateProfileInformation(),
         Features::updatePasswords(),
+        Features::resetPasswords(),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => false,
