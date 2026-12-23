@@ -16,12 +16,12 @@ from datetime import date
 
 import psycopg2
 
-from forecast.calculator import ForecastCalculationService
+from forecast.calculator import EngineSettings, ForecastCalculationService
 from forecast.config import database_dsn
 from forecast.logistics import LogisticsRouterService
 from forecast.repository import (
     fetch_active_products,
-    fetch_latest_consumption_periods,
+    fetch_latest_branch_consumption,
     fetch_latest_stock_balances,
     load_settings,
     upsert_forecast_result,
@@ -33,26 +33,23 @@ def run() -> int:
 
     conn = psycopg2.connect(database_dsn())
     try:
-        settings = load_settings(conn)
-        calculator = ForecastCalculationService(settings)
-        router = LogisticsRouterService(settings)
+        engine_settings = EngineSettings.from_settings(load_settings(conn))
+        calculator = ForecastCalculationService(engine_settings)
+        router = LogisticsRouterService(engine_settings)
 
         products = fetch_active_products(conn)
         stock_by_product = fetch_latest_stock_balances(conn)
-        current_by_product = fetch_latest_consumption_periods(conn, "current")
-        last_month_by_product = fetch_latest_consumption_periods(conn, "last_month")
+        consumption_by_product = fetch_latest_branch_consumption(conn)
 
         count = 0
         for product in products:
-            result = calculator.calculate(
-                product,
-                stock_by_product.get(product.id),
-                current_by_product.get(product.id),
-                last_month_by_product.get(product.id),
-            )
-            logistician = router.assign(product, result)
+            stock = stock_by_product.get(product.id)
+            as_of = stock.snapshot_date if stock else calculated_at
+            result = calculator.calculate(product, stock, consumption_by_product.get(product.id), as_of)
+            router.assign(product, result)
+            result.alerts = router.alerts(product, result)
 
-            upsert_forecast_result(conn, product.id, calculated_at, result, logistician)
+            upsert_forecast_result(conn, product.id, calculated_at, result)
             count += 1
 
         conn.commit()
