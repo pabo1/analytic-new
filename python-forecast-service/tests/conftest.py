@@ -1,59 +1,36 @@
+"""Общие фабрики тестов: настройки движка и позиции."""
+
 from __future__ import annotations
 
 from datetime import date
 
-import pytest
-
-from forecast.models import ConsumptionPeriod, Product, StockBalance
-from forecast.settings import Settings
-
-# Значения по умолчанию — как в database/seeders/SysSettingSeeder.php.
-DEFAULT_SETTING_ROWS = [
-    ("abc_target_days_a", "90", "integer"),
-    ("abc_target_days_b", "75", "integer"),
-    ("abc_target_days_c", "60", "integer"),
-    ("horizon_prepare_order_days", "14", "integer"),
-    ("stress_check_delay_days", "14", "integer"),
-    ("logistician_1_name", "Оля", "string"),
-    ("logistician_1_delivery_days", "62", "integer"),
-    ("logistician_2_name", "Валерий", "string"),
-    ("logistician_2_delivery_days", "90", "integer"),
-    ("weight_current_period", "0.5", "float"),
-    ("weight_last_full_month", "0.5", "float"),
-    ("active_scenario", "safe", "string"),
-    ("scenario_minimal_factor", "0.90", "float"),
-    ("scenario_stress_factor", "1.15", "float"),
-    ("seasonal_factor", "1.10", "float"),
-    ("peak_period_factor", "1.00", "float"),
-]
+from forecast.calculator import EngineSettings
+from forecast.enums import PurchaseMode, ScenarioType
+from forecast.models import BRANCHES, BranchConsumption, Product, StockBalance
 
 
-@pytest.fixture
-def settings() -> Settings:
-    return Settings(list(DEFAULT_SETTING_ROWS))
+def make_engine_settings(**over) -> EngineSettings:
+    base = dict(
+        current_days=3, scenario=ScenarioType.SAFE, prepare_horizon=14, delay_stress=14,
+        peak_coef=1.0, season_coef=1.0, lead_olya=62, lead_valeriy=90, w_current=0.5, w_last=0.5,
+        target_days={"A": 90, "B": 75, "C": 60},
+        period_normal={(b, p): True for b in BRANCHES for p in ("m1", "m2")},
+        period_days={(b, p): 31 for b in BRANCHES for p in ("m1", "m2")},
+    )
+    base.update(over)
+    return EngineSettings(**base)
 
 
-def make_settings(overrides: dict[str, str]) -> Settings:
-    rows = {key: (key, value, type_) for key, value, type_ in DEFAULT_SETTING_ROWS}
-    for key, value in overrides.items():
-        _, _, type_ = rows[key]
-        rows[key] = (key, value, type_)
-    return Settings([row for row in rows.values()])
+def make_product(*, group="B", mode=PurchaseMode.AUTO, pack=10.0, **kw) -> Product:
+    return Product(id=1, iiko_id="x", abc_group=group, is_manual_only=False, is_active=True,
+                   pack_size=pack, purchase_mode=mode, **kw)
 
 
-def make_product(
-    *,
-    id: int = 1,
-    abc_group: str | None = None,
-    is_manual_only: bool = False,
-    is_active: bool = True,
-) -> Product:
-    return Product(id=id, iiko_id=f"iiko-{id}", abc_group=abc_group, is_manual_only=is_manual_only, is_active=is_active)
+def stock(current: float, transit: float = 0.0, unposted: float = 0.0) -> StockBalance:
+    return StockBalance(stock_current=current, stock_in_transit=transit, snapshot_date=date(2026, 8, 3),
+                        stock_unposted=unposted)
 
 
-def stock(current: float, in_transit: float = 0.0) -> StockBalance:
-    return StockBalance(stock_current=current, stock_in_transit=in_transit, snapshot_date=date.today())
-
-
-def period(avg_daily_qty: float) -> ConsumptionPeriod:
-    return ConsumptionPeriod(avg_daily_qty=avg_daily_qty, period_end=date.today())
+def consumption(current: float = 30.0) -> BranchConsumption:
+    """Текущий расход на одной точке; при current_days=3 это current/3 в день."""
+    return BranchConsumption({("istiklol", "current"): current})
