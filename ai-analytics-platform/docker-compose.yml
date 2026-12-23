@@ -71,9 +71,12 @@ services:
     image: n8nio/n8n:2.37.9
     environment:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
-      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # нужен $env.GEMINI_API_KEY в Code/HTTP-нодах
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # нужен $env.* (LLM_PROVIDER, OLLAMA_*, GEMINI_*) в Code/HTTP-нодах
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}      # ollama | gemini
+      OLLAMA_URL: ${OLLAMA_URL:-http://192.168.88.13:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       N8N_WEBHOOK_URL: "http://localhost:5678/"
       NODE_OPTIONS: "--max-old-space-size=896"
     volumes:
