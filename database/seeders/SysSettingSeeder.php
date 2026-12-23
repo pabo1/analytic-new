@@ -34,6 +34,19 @@ class SysSettingSeeder extends Seeder
             ['key' => 'scenario_stress_factor', 'value' => '1.15', 'type' => 'float', 'group' => 'scenario', 'label' => 'Коэффициент сценария «Стресс»', 'description' => 'D_base = Безопасный × коэффициент.'],
             ['key' => 'seasonal_factor', 'value' => '1.10', 'type' => 'float', 'group' => 'scenario', 'label' => 'Сезонный коэффициент', 'description' => 'Повышающий коэффициент, применяемый к D_base после выбора сценария (например, 1.10 для роста спроса на 10%).'],
             ['key' => 'peak_period_factor', 'value' => '1.00', 'type' => 'float', 'group' => 'scenario', 'label' => 'Коэффициент пикового периода', 'description' => 'Множитель D_final = Сценарий × Коэффициент пикового периода × Сезонный коэффициент.'],
+            ['key' => 'current_period_days', 'value' => '3', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней текущего периода', 'description' => 'Сколько дней набегает текущий расход. Обновляется при загрузке данных.'],
+            ['key' => 'period_kind_istiklol_m1', 'value' => 'normal', 'type' => 'string', 'group' => 'periods', 'label' => 'Тип периода М-1, Истиклол', 'description' => 'normal — учитывать в прогнозе; excluded — исключить (закрытие, акция, открытие).'],
+            ['key' => 'period_days_istiklol_m1', 'value' => '31', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней М-1, Истиклол', 'description' => 'Календарных дней в периоде (для перевода расхода в «на день»).'],
+            ['key' => 'period_kind_istiklol_m2', 'value' => 'normal', 'type' => 'string', 'group' => 'periods', 'label' => 'Тип периода М-2, Истиклол', 'description' => 'normal — учитывать в прогнозе; excluded — исключить (закрытие, акция, открытие).'],
+            ['key' => 'period_days_istiklol_m2', 'value' => '31', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней М-2, Истиклол', 'description' => 'Календарных дней в периоде (для перевода расхода в «на день»).'],
+            ['key' => 'period_kind_siti_m1', 'value' => 'normal', 'type' => 'string', 'group' => 'periods', 'label' => 'Тип периода М-1, Сити', 'description' => 'normal — учитывать в прогнозе; excluded — исключить (закрытие, акция, открытие).'],
+            ['key' => 'period_days_siti_m1', 'value' => '31', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней М-1, Сити', 'description' => 'Календарных дней в периоде (для перевода расхода в «на день»).'],
+            ['key' => 'period_kind_siti_m2', 'value' => 'normal', 'type' => 'string', 'group' => 'periods', 'label' => 'Тип периода М-2, Сити', 'description' => 'normal — учитывать в прогнозе; excluded — исключить (закрытие, акция, открытие).'],
+            ['key' => 'period_days_siti_m2', 'value' => '31', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней М-2, Сити', 'description' => 'Календарных дней в периоде (для перевода расхода в «на день»).'],
+            ['key' => 'period_kind_zavodskaya_m1', 'value' => 'normal', 'type' => 'string', 'group' => 'periods', 'label' => 'Тип периода М-1, Заводская', 'description' => 'normal — учитывать в прогнозе; excluded — исключить (закрытие, акция, открытие).'],
+            ['key' => 'period_days_zavodskaya_m1', 'value' => '31', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней М-1, Заводская', 'description' => 'Календарных дней в периоде (для перевода расхода в «на день»).'],
+            ['key' => 'period_kind_zavodskaya_m2', 'value' => 'normal', 'type' => 'string', 'group' => 'periods', 'label' => 'Тип периода М-2, Заводская', 'description' => 'normal — учитывать в прогнозе; excluded — исключить (закрытие, акция, открытие).'],
+            ['key' => 'period_days_zavodskaya_m2', 'value' => '31', 'type' => 'integer', 'group' => 'periods', 'label' => 'Дней М-2, Заводская', 'description' => 'Календарных дней в периоде (для перевода расхода в «на день»).'],
         ];
 
         foreach ($settings as $setting) {
