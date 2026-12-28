@@ -59,7 +59,7 @@ def fetch_latest_stock_balances(conn) -> dict[int, StockBalance]:
         cur.execute(
             """
             SELECT DISTINCT ON (product_id)
-                product_id, stock_current, stock_in_transit, snapshot_date
+                product_id, stock_current, stock_in_transit, stock_unposted, snapshot_date
             FROM fact_stock_balances
             ORDER BY product_id, snapshot_date DESC
             """
@@ -70,6 +70,7 @@ def fetch_latest_stock_balances(conn) -> dict[int, StockBalance]:
         row["product_id"]: StockBalance(
             stock_current=float(row["stock_current"]),
             stock_in_transit=float(row["stock_in_transit"]),
+            stock_unposted=float(row["stock_unposted"] or 0),
             snapshot_date=row["snapshot_date"],
         )
         for row in rows
