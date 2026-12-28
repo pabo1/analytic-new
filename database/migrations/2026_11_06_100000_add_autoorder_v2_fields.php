@@ -41,6 +41,19 @@ return new class extends Migration
             $table->unique(['product_id', 'branch', 'period', 'as_of']);
         });
 
+        Schema::table('fact_forecast_results', function (Blueprint $table) {
+            $table->decimal('base_rate', 12, 4)->nullable()->after('d_final');
+            $table->decimal('safe_rate', 12, 4)->nullable()->after('base_rate');
+            $table->unsignedSmallInteger('lead_days')->nullable()->after('safe_rate');
+            $table->decimal('stock_total', 12, 3)->nullable()->after('lead_days'); // остаток + в пути + не внесено
+            $table->date('decision_date')->nullable()->after('stock_total');
+            $table->decimal('stock_at_arrival', 12, 3)->nullable()->after('decision_date');
+            $table->decimal('stock_at_delay', 12, 3)->nullable()->after('stock_at_arrival');
+            $table->unsignedInteger('order_places')->default(0)->after('stock_at_delay');
+            $table->decimal('order_qty', 14, 3)->default(0)->after('order_places');
+            $table->string('route_reason')->nullable()->after('logistician');
+            $table->text('alerts')->nullable()->after('route_reason'); // предупреждения, разделитель ' | '
+        });
     }
 
     public function down(): void
