@@ -1,16 +1,73 @@
-"""Расчёт D_final, Days_of_Supply и итогового статуса позиции (п.2.3, 3.1, 3.2 ТЗ).
+"""Расчёт прогноза, статуса и заказа по позиции — логика таблицы закупок (v2).
 
-1:1 порт app/Services/Forecast/ForecastCalculationService.php — логика должна
-оставаться идентичной; при изменении формул синхронизируй оба файла (или,
-после проверки этого сервиса в проде, удали PHP-версию, см. README.md).
+Перенос формул листа «Данные и расчет» (колонки Excel указаны в комментариях).
+Проверяется тестом сверки с эталоном Excel: tests/test_vs_excel.py.
+Расчёт — чистая функция: без БД, без iiko, ничего не пишет.
 """
 
 from __future__ import annotations
 
-from forecast.enums import Logistician, ScenarioType, StockStatus
-from forecast.logistician import delivery_days
-from forecast.models import ConsumptionPeriod, ForecastResult, Product, StockBalance
+import math
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from forecast.enums import PurchaseMode, ScenarioType, StockStatus
+from forecast.models import BRANCHES, BranchConsumption, ForecastResult, Product, StockBalance
 from forecast.settings import Settings
+
+
+@dataclass(frozen=True)
+class EngineSettings:
+    """Параметры расчёта (лист «Настройки»)."""
+
+    current_days: float  # B7  дней текущего периода
+    scenario: ScenarioType  # B8
+    prepare_horizon: float  # B9
+    delay_stress: float  # B10
+    peak_coef: float  # B11
+    season_coef: float  # B12
+    lead_olya: float  # B13
+    lead_valeriy: float  # B14
+    w_current: float  # B15
+    w_last: float  # B16
+    target_days: dict  # {"A": 90, "B": 75, "C": 60}  B18..B20
+    period_normal: dict  # {(branch, "m1"|"m2"): bool}  учитывать ли период (B39..B44)
+    period_days: dict  # {(branch, "m1"|"m2"): float}  дней в периоде (B45..B50)
+    minimal_factor: float = 0.90
+    stress_factor: float = 1.15
+
+    @classmethod
+    def from_settings(cls, s: Settings) -> "EngineSettings":
+        normal, days = {}, {}
+        for b in BRANCHES:
+            for p in ("m1", "m2"):
+                normal[(b, p)] = s.get(f"period_kind_{b}_{p}", "normal") == "normal"
+                days[(b, p)] = s.get(f"period_days_{b}_{p}", 31)
+        return cls(
+            current_days=s.get("current_period_days", 3),
+            scenario=ScenarioType(s.get("active_scenario", "safe")),
+            prepare_horizon=s.get("horizon_prepare_order_days", 14),
+            delay_stress=s.get("stress_check_delay_days", 14),
+            peak_coef=s.get("peak_period_factor", 1.0),
+            season_coef=s.get("seasonal_factor", 1.0),
+            lead_olya=s.get("logistician_1_delivery_days", 62),
+            lead_valeriy=s.get("logistician_2_delivery_days", 90),
+            w_current=s.get("weight_current_period", 0.5),
+            w_last=s.get("weight_last_full_month", 0.5),
+            target_days={
+                "A": s.get("abc_target_days_a", 90),
+                "B": s.get("abc_target_days_b", 75),
+                "C": s.get("abc_target_days_c", 60),
+            },
+            period_normal=normal,
+            period_days=days,
+            minimal_factor=s.get("scenario_minimal_factor", 0.90),
+            stress_factor=s.get("scenario_stress_factor", 1.15),
+        )
+
+
+def _ceil(x: float) -> int:
+    return math.ceil(x - 1e-12)
 
 
 class ForecastCalculationService:
