@@ -1,0 +1,42 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Автозаказ v2 (логика из таблицы закупок): фасовка, режим закупки, ручной прогноз,
+ * расход по точкам и расширенный результат расчёта. Только добавление колонок/таблиц —
+ * существующие данные и столбцы не меняются.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('dim_products', function (Blueprint $table) {
+            $table->decimal('pack_size', 12, 3)->nullable()->after('unit'); // единиц в «месте» (коробке/упаковке)
+            // auto | only_olya | only_valeriy | do_not_buy | not_counted | manual_calc | new_item
+            $table->string('purchase_mode')->default('auto')->after('is_manual_only');
+            $table->decimal('manual_forecast', 12, 4)->nullable()->after('purchase_mode'); // ручной прогноз / день
+            $table->string('manual_forecast_reason')->nullable()->after('manual_forecast');
+            $table->unsignedSmallInteger('current_days_override')->nullable()->after('manual_forecast_reason');
+            $table->string('name_cn')->nullable()->after('name'); // название в инвойсе / у поставщика
+            $table->string('note')->nullable()->after('is_active');
+        });
+
+    }
+
+    public function down(): void
+    {
+        Schema::table('fact_forecast_results', function (Blueprint $table) {
+            $table->dropColumn(['base_rate', 'safe_rate', 'lead_days', 'stock_total', 'decision_date',
+                'stock_at_arrival', 'stock_at_delay', 'order_places', 'order_qty', 'route_reason', 'alerts']);
+        });
+        Schema::dropIfExists('fact_consumption_branch');
+        Schema::table('fact_stock_balances', fn (Blueprint $t) => $t->dropColumn('stock_unposted'));
+        Schema::table('dim_products', function (Blueprint $table) {
+            $table->dropColumn(['pack_size', 'purchase_mode', 'manual_forecast', 'manual_forecast_reason',
+                'current_days_override', 'name_cn', 'note']);
+        });
+    }
+};
