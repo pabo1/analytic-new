@@ -40,6 +40,7 @@ enum StockStatus: string
             self::CanWait => 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400',
             self::ManualReview => 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400',
             self::ManualOnly => 'bg-gray-100 text-gray-700 dark:bg-gray-500/15 dark:text-gray-400',
+            self::NoConsumption => 'bg-slate-100 text-slate-600 dark:bg-slate-500/15 dark:text-slate-400',
         };
     }
 
@@ -55,6 +56,7 @@ enum StockStatus: string
             self::CanWait => 'bg-green-500',
             self::ManualReview => 'bg-blue-500',
             self::ManualOnly => 'bg-gray-400',
+            self::NoConsumption => 'bg-slate-400',
         };
     }
 
