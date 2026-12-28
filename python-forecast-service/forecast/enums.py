@@ -46,3 +46,19 @@ class Logistician(str, Enum):
 
     OLYA = "olya"
     VALERIY = "valeriy"
+
+
+class PurchaseMode(str, Enum):
+    """Режим закупки позиции (колонка «Режим закупки» таблицы закупок)."""
+
+    AUTO = "auto"  # канал выбирает маршрутизатор
+    ONLY_OLYA = "only_olya"  # жёсткое ограничение: только Оля (напр., нужен сертификат)
+    ONLY_VALERIY = "only_valeriy"  # жёсткое ограничение: только Валерий
+    DO_NOT_BUY = "do_not_buy"  # НЕ ЗАКУПАТЬ: заказ не создаётся (но алерт по запасу остаётся)
+    NOT_COUNTED = "not_counted"  # не считать
+    MANUAL_CALC = "manual_calc"  # ручной расчёт
+    NEW_ITEM = "new_item"  # новый товар, истории расхода ещё нет
+
+    @property
+    def is_manual(self) -> bool:
+        return self in (PurchaseMode.NOT_COUNTED, PurchaseMode.MANUAL_CALC, PurchaseMode.NEW_ITEM)
