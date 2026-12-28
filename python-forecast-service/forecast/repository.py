@@ -12,8 +12,8 @@ from datetime import date
 import psycopg2
 import psycopg2.extras
 
-from forecast.enums import Logistician
-from forecast.models import ConsumptionPeriod, ForecastResult, Product, StockBalance
+from forecast.enums import PurchaseMode
+from forecast.models import BranchConsumption, ForecastResult, Product, StockBalance
 from forecast.settings import Settings
 
 
@@ -28,7 +28,8 @@ def fetch_active_products(conn) -> list[Product]:
     with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cur:
         cur.execute(
             """
-            SELECT id, iiko_id, abc_group, is_manual_only, is_active
+            SELECT id, iiko_id, abc_group, is_manual_only, is_active,
+                   pack_size, purchase_mode, manual_forecast, current_days_override
             FROM dim_products
             WHERE is_active = true
             ORDER BY id
@@ -43,6 +44,10 @@ def fetch_active_products(conn) -> list[Product]:
             abc_group=row["abc_group"],
             is_manual_only=bool(row["is_manual_only"]),
             is_active=bool(row["is_active"]),
+            pack_size=float(row["pack_size"]) if row["pack_size"] is not None else 0.0,
+            purchase_mode=PurchaseMode(row["purchase_mode"] or "auto"),
+            manual_forecast=float(row["manual_forecast"]) if row["manual_forecast"] is not None else None,
+            current_days_override=row["current_days_override"],
         )
         for row in rows
     ]
