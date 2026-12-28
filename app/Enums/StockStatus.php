@@ -24,6 +24,7 @@ enum StockStatus: string
             self::CanWait => 'МОЖНО ПОДОЖДАТЬ',
             self::ManualReview => 'РУЧНОЙ КОНТРОЛЬ',
             self::ManualOnly => 'НЕ ЗАКУПАТЬ',
+            self::NoConsumption => 'НЕТ РАСХОДА',
         };
     }
 
