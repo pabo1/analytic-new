@@ -71,98 +71,100 @@ def _ceil(x: float) -> int:
 
 
 class ForecastCalculationService:
-    def __init__(self, settings: Settings):
-        self._settings = settings
+    def __init__(self, settings: EngineSettings):
+        self._s = settings
+
+    def _hist_rate(self, cons: BranchConsumption, period: str) -> float:
+        """O / P: суммарный дневной расход по точкам за M-1 / M-2 (только «нормальные» периоды)."""
+        total = 0.0
+        for b in BRANCHES:
+            q = cons.get(b, period)
+            if q > 0 and self._s.period_normal[(b, period)]:
+                total += q / self._s.period_days[(b, period)]
+        return total
 
     def calculate(
         self,
         product: Product,
         stock: StockBalance | None,
-        current: ConsumptionPeriod | None,
-        last_month: ConsumptionPeriod | None,
+        cons: BranchConsumption | None,
+        as_of: date,
     ) -> ForecastResult:
-        if product.is_manual_only:
-            return ForecastResult(status=StockStatus.MANUAL_ONLY)
-
-        if stock is None or current is None or last_month is None:
+        s = self._s
+        mode = product.effective_mode
+        if stock is None:
             return ForecastResult(status=StockStatus.MANUAL_REVIEW)
+        cons = cons or BranchConsumption()
 
-        target_stock_days = self._target_stock_days(product)
-        scenario = ScenarioType(self._settings.get("active_scenario", ScenarioType.SAFE.value))
-        d_final = self._calculate_d_final(scenario, current.avg_daily_qty, last_month.avg_daily_qty)
+        x = stock.total  # X: остаток + не внесено + в пути
+        days = product.current_days_override or s.current_days  # Y
+        cur = sum(cons.get(b, "current") for b in BRANCHES)
+        z = cur / days if days else 0.0  # Z: текущий / день
+        o = self._hist_rate(cons, "m1")  # O: последний месяц / день
+        p = max(z, o, self._hist_rate(cons, "m2"))  # P: пик / день
+        aa = z * s.w_current + o * s.w_last  # AA: базовый
+        manual = product.manual_forecast
+        ab = manual if manual is not None else max(z, o, p * s.peak_coef) * s.season_coef  # AB: безопасный
+        if manual is not None:  # AC: принятый расход
+            ac = manual
+        elif s.scenario is ScenarioType.MINIMAL:
+            ac = aa * s.minimal_factor
+        elif s.scenario is ScenarioType.BASE:
+            ac = aa
+        elif s.scenario is ScenarioType.SAFE:
+            ac = ab
+        else:
+            ac = ab * s.stress_factor
+        u = s.target_days.get((product.abc_group or "")[:1], 0)  # U: целевой запас
+        pack = product.pack_size or 0.0
 
-        if d_final <= 0.0:
-            return ForecastResult(
-                status=StockStatus.MANUAL_REVIEW,
-                scenario=scenario,
-                d_final=d_final,
-                target_stock_days=target_stock_days,
-            )
+        # Канал для срока доставки: только Валерий — его срок, иначе (Оля / авто) — срок Оли.
+        lead = s.lead_valeriy if mode is PurchaseMode.ONLY_VALERIY else s.lead_olya  # AE
+        ad = x / ac if ac else None  # AD: дней хватит
+        af = max(0.0, ad - lead - u) if ad is not None else None  # AF: дней до решения
+        ag = as_of + timedelta(days=_ceil(af)) if af is not None else None  # AG: дата решения
+        ah = x - lead * ac  # AH: остаток при приходе
+        ai = x - (lead + s.delay_stress) * ac  # AI: остаток при задержке
 
-        days_of_supply = (stock.stock_current + stock.stock_in_transit) / d_final
-        status = self._resolve_status(days_of_supply, target_stock_days, scenario)
+        if mode is PurchaseMode.DO_NOT_BUY:  # AJ: статус
+            status = StockStatus.MANUAL_ONLY
+        elif mode.is_manual:
+            status = StockStatus.MANUAL_REVIEW
+        elif ac == 0:
+            status = StockStatus.NO_CONSUMPTION
+        elif ah < 0:
+            status = StockStatus.URGENT
+        elif ad <= lead + u:
+            status = StockStatus.ORDER_NOW
+        elif af <= s.prepare_horizon:
+            status = StockStatus.PREPARE
+        else:
+            status = StockStatus.CAN_WAIT
+
+        def places(lead_days: float) -> int:  # AV / AZ: заказ в местах для канала
+            if mode in (PurchaseMode.DO_NOT_BUY, PurchaseMode.NOT_COUNTED) or ac == 0 or pack <= 0:
+                return 0
+            return max(0, _ceil(((lead_days + u) * ac - x) / pack))
+
+        olya, valeriy = places(s.lead_olya), places(s.lead_valeriy)
+        order = status in (StockStatus.URGENT, StockStatus.ORDER_NOW)
+        chosen = valeriy if mode is PurchaseMode.ONLY_VALERIY else olya  # AK для канала по умолчанию
 
         return ForecastResult(
             status=status,
-            scenario=scenario,
-            d_final=d_final,
-            days_of_supply=days_of_supply,
-            target_stock_days=target_stock_days,
+            scenario=s.scenario,
+            d_final=ac,
+            base_rate=aa,
+            safe_rate=ab,
+            days_of_supply=ad,
+            target_stock_days=u or None,
+            lead_days=int(lead),
+            stock_total=x,
+            decision_date=ag,
+            stock_at_arrival=ah,
+            stock_at_delay=ai,
+            order_places_olya=olya,
+            order_places_valeriy=valeriy,
+            order_places=chosen if order else 0,
+            order_qty=(chosen * pack) if order else 0.0,
         )
-
-    def _target_stock_days(self, product: Product) -> int | None:
-        """Целевой запас в днях для ABC-группы позиции (п.2.1 ТЗ)."""
-        if product.abc_group == "A":
-            return self._settings.get("abc_target_days_a", 90)
-        if product.abc_group == "B":
-            return self._settings.get("abc_target_days_b", 75)
-        if product.abc_group == "C":
-            return self._settings.get("abc_target_days_c", 60)
-        return None
-
-    def _calculate_d_final(self, scenario: ScenarioType, d_current: float, d_last_month: float) -> float:
-        """D_final = (Выбранный сценарий) × Коэффициент пикового периода × Сезонный коэффициент."""
-        weight_current = self._settings.get("weight_current_period", 0.5)
-        weight_last_month = self._settings.get("weight_last_full_month", 0.5)
-
-        d_base_avg = d_current * weight_current + d_last_month * weight_last_month
-        d_base_max = max(d_current, d_last_month)
-
-        if scenario is ScenarioType.MINIMAL:
-            d_base = d_base_avg * self._settings.get("scenario_minimal_factor", 0.90)
-        elif scenario is ScenarioType.BASE:
-            d_base = d_base_avg
-        elif scenario is ScenarioType.SAFE:
-            d_base = d_base_max
-        else:  # ScenarioType.STRESS
-            d_base = d_base_max * self._settings.get("scenario_stress_factor", 1.15)
-
-        peak_factor = self._settings.get("peak_period_factor", 1.0)
-        seasonal_factor = self._settings.get("seasonal_factor", 1.0)
-
-        return d_base * peak_factor * seasonal_factor
-
-    def _resolve_status(
-        self,
-        days_of_supply: float,
-        target_stock_days: int | None,
-        scenario: ScenarioType,
-    ) -> StockStatus:
-        """Матрица статусов (п.3.2 ТЗ). См. комментарий в ForecastCalculationService.php:
-        у групп A/B/C target (90/75/60) не превышает срок Валерия (90), поэтому
-        статус ПОДГОТОВИТЬ почти не встречается — это свойство констант из ТЗ.
-        """
-        if target_stock_days is not None and days_of_supply >= target_stock_days:
-            return StockStatus.CAN_WAIT
-
-        fast_delivery_days = delivery_days(Logistician.OLYA, scenario, self._settings)
-        slow_delivery_days = delivery_days(Logistician.VALERIY, scenario, self._settings)
-        prepare_horizon_days = self._settings.get("horizon_prepare_order_days", 14)
-
-        if days_of_supply <= fast_delivery_days:
-            return StockStatus.URGENT
-        if days_of_supply <= slow_delivery_days:
-            return StockStatus.ORDER_NOW
-        if days_of_supply <= slow_delivery_days + prepare_horizon_days:
-            return StockStatus.PREPARE
-        return StockStatus.CAN_WAIT
