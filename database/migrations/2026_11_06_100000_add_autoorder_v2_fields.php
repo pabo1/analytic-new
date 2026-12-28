@@ -28,6 +28,19 @@ return new class extends Migration
             $table->decimal('stock_unposted', 12, 3)->default(0)->after('stock_in_transit'); // приход не внесён в iiko
         });
 
+        // Расход по точкам: текущий период и два прошлых месяца (M-1, M-2) — вход пикового расчёта.
+        Schema::create('fact_consumption_branch', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('product_id')->constrained('dim_products')->cascadeOnDelete();
+            $table->string('branch'); // istiklol | siti | zavodskaya
+            $table->string('period'); // current | m1 | m2
+            $table->date('as_of'); // дата выгрузки
+            $table->decimal('qty', 14, 3)->default(0); // расход за период (не в день)
+            $table->timestamps();
+
+            $table->unique(['product_id', 'branch', 'period', 'as_of']);
+        });
+
     }
 
     public function down(): void
