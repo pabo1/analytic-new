@@ -24,6 +24,10 @@ return new class extends Migration
             $table->string('note')->nullable()->after('is_active');
         });
 
+        Schema::table('fact_stock_balances', function (Blueprint $table) {
+            $table->decimal('stock_unposted', 12, 3)->default(0)->after('stock_in_transit'); // приход не внесён в iiko
+        });
+
     }
 
     public function down(): void
