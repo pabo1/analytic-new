@@ -1,32 +1,62 @@
-"""Маршрутизатор распределения по логистам (п.4 ТЗ).
-
-1:1 порт app/Services/Forecast/LogisticsRouterService.php.
-"""
+"""Маршрутизатор логистов и алерты (п.4 ТЗ + правила таблицы закупок v2)."""
 
 from __future__ import annotations
 
-from forecast.enums import Logistician, StockStatus
-from forecast.logistician import delivery_days
+from forecast.calculator import EngineSettings
+from forecast.enums import Logistician, PurchaseMode, StockStatus
 from forecast.models import ForecastResult, Product
-from forecast.settings import Settings
+
+ORDER_STATUSES = (StockStatus.URGENT, StockStatus.ORDER_NOW)
 
 
 class LogisticsRouterService:
-    def __init__(self, settings: Settings):
-        self._settings = settings
+    def __init__(self, settings: EngineSettings):
+        self._s = settings
 
-    def assign(self, product: Product, result: ForecastResult) -> Logistician | None:
-        if not result.status.requires_logistics_routing():
-            return None
+    def assign(self, product: Product, r: ForecastResult) -> None:
+        """Заполняет r.logistician / r.route_reason и итоговый заказ по выбранному каналу."""
+        if r.status not in ORDER_STATUSES:
+            return
+        mode = product.effective_mode
+        if mode is PurchaseMode.ONLY_OLYA:
+            self._set(product, r, Logistician.OLYA, "ограничение: только Оля")
+        elif mode is PurchaseMode.ONLY_VALERIY:
+            self._set(product, r, Logistician.VALERIY, "ограничение: только Валерий")
+        elif r.status is StockStatus.URGENT:
+            self._set(product, r, Logistician.OLYA, "СРОЧНО — минимальный срок доставки")
+        elif product.abc_group == "A":
+            self._set(product, r, Logistician.OLYA, "группа A — минимальный срок доставки")
+        else:
+            after = (r.stock_total or 0.0) - self._s.lead_valeriy * (r.d_final or 0.0)
+            if after >= 0:
+                self._set(product, r, Logistician.VALERIY,
+                          f"остаток к приходу через {self._s.lead_valeriy:g} дн. не уходит в минус ({after:.1f})")
+            else:
+                self._set(product, r, Logistician.OLYA, f"через Валерия остаток к приходу был бы {after:.1f} < 0")
 
-        # Группа A (Критические) или статус СРОЧНО — минимальный срок доставки.
-        if product.abc_group == "A" or result.status is StockStatus.URGENT:
-            return Logistician.OLYA
+    @staticmethod
+    def _set(product: Product, r: ForecastResult, who: Logistician, why: str) -> None:
+        r.logistician, r.route_reason = who, why
+        r.order_places = r.order_places_olya if who is Logistician.OLYA else r.order_places_valeriy
+        r.order_qty = r.order_places * (product.pack_size or 0.0)
 
-        slow_delivery_days = delivery_days(Logistician.VALERIY, result.scenario, self._settings)
-
-        # Запас позволяет отложить поставку без падения остатка ниже нуля — медленный канал.
-        if result.days_of_supply is not None and result.days_of_supply >= slow_delivery_days:
-            return Logistician.VALERIY
-
-        return Logistician.OLYA
+    def alerts(self, product: Product, r: ForecastResult) -> list[str]:
+        """Предупреждения, которых нет в таблице: запас короче срока доставки у «ручных» позиций."""
+        out: list[str] = []
+        mode = product.effective_mode
+        manual_like = mode is PurchaseMode.DO_NOT_BUY or mode.is_manual or r.status is StockStatus.NO_CONSUMPTION
+        if manual_like:
+            if not r.d_final:
+                out.append(
+                    "нет остатка и нет истории расхода — проверить вручную"
+                    if not r.stock_total
+                    else "нет данных о расходе — прогноз невозможен"
+                )
+            elif r.days_of_supply is not None and r.days_of_supply < self._s.lead_olya:
+                out.append(
+                    f"запаса на {r.days_of_supply:.0f} дн. — меньше срока доставки Оли ({self._s.lead_olya:g}); "
+                    f"режим «{mode.value}» заказ не создаёт"
+                )
+        if product.pack_size is None or product.pack_size <= 0:
+            out.append("не указана фасовка — заказ в местах не посчитан")
+        return out
