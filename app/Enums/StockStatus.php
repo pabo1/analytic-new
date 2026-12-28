@@ -13,6 +13,7 @@ enum StockStatus: string
     case CanWait = 'can_wait'; // МОЖНО ПОДОЖДАТЬ
     case ManualReview = 'manual_review'; // РУЧНОЙ КОНТРОЛЬ
     case ManualOnly = 'manual_only'; // НЕ ЗАКУПАТЬ (MANUAL_ONLY)
+    case NoConsumption = 'no_consumption'; // НЕТ РАСХОДА (прогноз = 0, считать нечего)
 
     public function label(): string
     {
