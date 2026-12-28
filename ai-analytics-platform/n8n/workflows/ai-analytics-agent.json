@@ -2,7 +2,9 @@
   "id": "ai-analytics-agent-1",
   "name": "AI Analytics Agent",
   "active": true,
-  "settings": { "executionOrder": "v1" },
+  "settings": {
+    "executionOrder": "v1"
+  },
   "nodes": [
     {
       "parameters": {
@@ -15,7 +17,10 @@
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [-200, 0],
+      "position": [
+        -200,
+        0
+      ],
       "webhookId": "ai-analytics-ask"
     },
     {
@@ -28,33 +33,44 @@
       "name": "Fetch Cube Meta",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [20, 0]
+      "position": [
+        20,
+        0
+      ]
     },
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "// Схема метрик приходит из Cube динамически (п.3.2 ТЗ), а не хардкодится.\nconst meta = $input.first().json;\nconst question = $('Webhook').first().json.body.question;\n\nif (!question || typeof question !== 'string') {\n  throw new Error('Поле \"question\" обязательно в теле запроса.');\n}\n\nconst cube = (meta.cubes || []).find(c => c.name === 'forecast_results');\nconst measures = (cube?.measures || []).map(m => ({ name: m.name, title: m.title }));\nconst dimensions = (cube?.dimensions || []).map(d => ({ name: d.name, title: d.title, type: d.type }));\nconst schema = JSON.stringify({ measures, dimensions }, null, 2);\n\n// Известные значения строковых измерений (App\\Enums\\StockStatus/Logistician на\n// стороне analytic-new) - схема Cube отдаёт только ИМЕНА полей, не то, что в\n// них реально лежит. Без этого LLM подставлял в filters русские метки\n// (\"СРОЧНО\") вместо реальных значений в БД (\"urgent\"), и data приходил пустым.\nconst knownValues = {\n  'forecast_results.status': { urgent: 'СРОЧНО', order_now: 'ЗАКАЗАТЬ СЕЙЧАС', prepare: 'ПОДГОТОВИТЬ', can_wait: 'МОЖНО ПОДОЖДАТЬ', manual_review: 'РУЧНОЙ КОНТРОЛЬ', manual_only: 'НЕ ЗАКУПАТЬ' },\n  'forecast_results.logistician': { olya: 'Оля', valeriy: 'Валерий' },\n  'forecast_results.abc_group': { A: 'группа A (критические)', B: 'группа B (важные)', C: 'группа C (вспомогательные)' },\n};\nconst valuesNote = JSON.stringify(knownValues, null, 2);\n\nconst systemPrompt = `Ты - AI-агент аналитической платформы. У тебя есть доступ ТОЛЬКО к этой схеме метрик Cube (никакого SQL, никаких полей за её пределами):\n${schema}\n\nДопустимые значения для строковых измерений (ключ - то, что реально лежит в базе и должно идти в cube_query.filters, значение - русская метка из вопроса пользователя):\n${valuesNote}\n\nОтвечай СТРОГО валидным JSON без markdown-обёртки и без пояснений вокруг, ровно такой структуры:\n{\"comment\": \"короткий комментарий на русском о том, что показано\", \"cube_query\": {\"measures\": [\"...\"], \"dimensions\": [\"...\"]}, \"visualization\": \"bar\"}\n\"visualization\" - одно из: \"bar\", \"pie\", \"table\". Используй только имена measures/dimensions из схемы выше. В filters подставляй ключи из словаря допустимых значений выше, а не русский текст вопроса. Если вопрос не про эти данные - верни cube_query с пустыми measures и dimensions и объясни в comment, что таких данных нет.`;\n\nreturn [{\n  json: {\n    question,\n    body: {\n      systemInstruction: { parts: [{ text: systemPrompt }] },\n      contents: [{ role: 'user', parts: [{ text: question }] }],\n      generationConfig: { responseMimeType: 'application/json' },\n    },\n  },\n}];\n"
+        "jsCode": "// Схема метрик приходит из Cube динамически (п.3.2 ТЗ), а не хардкодится.\nconst meta = $input.first().json;\nconst question = $('Webhook').first().json.body.question;\n\nif (!question || typeof question !== 'string') {\n  throw new Error('Поле \"question\" обязательно в теле запроса.');\n}\n\nconst cube = (meta.cubes || []).find(c => c.name === 'forecast_results');\nconst measures = (cube?.measures || []).map(m => ({ name: m.name, title: m.title }));\nconst dimensions = (cube?.dimensions || []).map(d => ({ name: d.name, title: d.title, type: d.type }));\nconst schema = JSON.stringify({ measures, dimensions }, null, 2);\n\n// Известные значения строковых измерений (App\\Enums\\StockStatus/Logistician на\n// стороне analytic-new) - схема Cube отдаёт только ИМЕНА полей, не то, что в\n// них реально лежит. Без этого LLM подставлял в filters русские метки\n// (\"СРОЧНО\") вместо реальных значений в БД (\"urgent\"), и data приходил пустым.\nconst knownValues = {\n  'forecast_results.status': { urgent: 'СРОЧНО', order_now: 'ЗАКАЗАТЬ СЕЙЧАС', prepare: 'ПОДГОТОВИТЬ', can_wait: 'МОЖНО ПОДОЖДАТЬ', manual_review: 'РУЧНОЙ КОНТРОЛЬ', manual_only: 'НЕ ЗАКУПАТЬ', no_consumption: 'НЕТ РАСХОДА' },\n  'forecast_results.logistician': { olya: 'Оля', valeriy: 'Валерий' },\n  'forecast_results.abc_group': { A: 'группа A (критические)', B: 'группа B (важные)', C: 'группа C (вспомогательные)' },\n};\nconst valuesNote = JSON.stringify(knownValues, null, 2);\n\nconst systemPrompt = `Ты - AI-агент аналитической платформы. У тебя есть доступ ТОЛЬКО к этой схеме метрик Cube (никакого SQL, никаких полей за её пределами):\n${schema}\n\nДопустимые значения для строковых измерений (ключ - то, что реально лежит в базе и должно идти в cube_query.filters, значение - русская метка из вопроса пользователя):\n${valuesNote}\n\nОтвечай СТРОГО валидным JSON без markdown-обёртки и без пояснений вокруг, ровно такой структуры:\n{\"comment\": \"короткий комментарий на русском о том, что показано\", \"cube_query\": {\"measures\": [\"...\"], \"dimensions\": [\"...\"]}, \"visualization\": \"bar\"}\n\"visualization\" - одно из: \"bar\", \"pie\", \"table\". Используй только имена measures/dimensions из схемы выше. В filters подставляй ключи из словаря допустимых значений выше, а не русский текст вопроса. Если вопрос не про эти данные - верни cube_query с пустыми measures и dimensions и объясни в comment, что таких данных нет.\n\nФормат filters: [{\"member\": \"forecast_results.status\", \"operator\": \"equals\", \"values\": [\"urgent\"]}]. Для периода: {\"member\": \"forecast_results.calculated_at\", \"operator\": \"inDateRange\", \"values\": [\"2026-08-01\", \"2026-08-31\"]}.\n\nПримеры (вопрос -> ответ):\n1) \"Сколько позиций по каждому статусу?\" ->\n{\"comment\": \"Количество позиций по статусам\", \"cube_query\": {\"measures\": [\"forecast_results.count\"], \"dimensions\": [\"forecast_results.status\"]}, \"visualization\": \"pie\"}\n2) \"Какие товары СРОЧНО нужно заказать?\" ->\n{\"comment\": \"Позиции со статусом СРОЧНО\", \"cube_query\": {\"measures\": [\"forecast_results.avg_days_of_supply\"], \"dimensions\": [\"forecast_results.product_name\"], \"filters\": [{\"member\": \"forecast_results.status\", \"operator\": \"equals\", \"values\": [\"urgent\"]}]}, \"visualization\": \"table\"}\n3) \"Сколько позиций у Оли и у Валерия?\" ->\n{\"comment\": \"Позиции по логистам\", \"cube_query\": {\"measures\": [\"forecast_results.count\"], \"dimensions\": [\"forecast_results.logistician\"]}, \"visualization\": \"bar\"}\n4) \"Какая погода завтра?\" ->\n{\"comment\": \"В данных закупок нет информации о погоде.\", \"cube_query\": {\"measures\": [], \"dimensions\": []}, \"visualization\": \"table\"}`;\n\n// Провайдер LLM: ollama (локальная модель, по умолчанию) или gemini (облако, запасной вариант).\n// Переключается переменной окружения n8n LLM_PROVIDER, код workflow менять не нужно.\nconst provider = String($env.LLM_PROVIDER || 'ollama').toLowerCase();\nlet url, body;\nif (provider === 'gemini') {\n  url = `https://generativelanguage.googleapis.com/v1beta/models/${$env.GEMINI_MODEL}:generateContent?key=${$env.GEMINI_API_KEY}`;\n  body = {\n    systemInstruction: { parts: [{ text: systemPrompt }] },\n    contents: [{ role: 'user', parts: [{ text: question }] }],\n    generationConfig: { responseMimeType: 'application/json' },\n  };\n} else {\n  // Qwen3: \"think\": false ОБЯЗАТЕЛЕН - в режиме размышлений ответ на этом сервере медленнее в 4-5 раз\n  // (подсказка /no_think в промпте не работает). format: \"json\" - принудительный JSON.\n  url = `${$env.OLLAMA_URL || 'http://192.168.88.13:11434'}/api/chat`;\n  body = {\n    model: $env.OLLAMA_MODEL || 'qwen3:8b',\n    stream: false,\n    think: false,\n    format: 'json',\n    options: { temperature: 0 },\n    messages: [\n      { role: 'system', content: systemPrompt },\n      { role: 'user', content: question },\n    ],\n  };\n}\n\nreturn [{ json: { question, provider, url, body } }];\n"
       },
       "id": "build_gemini_request",
-      "name": "Build Gemini Request",
+      "name": "Build LLM Request",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [240, 0]
+      "position": [
+        240,
+        0
+      ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "=https://generativelanguage.googleapis.com/v1beta/models/{{$env.GEMINI_MODEL}}:generateContent?key={{$env.GEMINI_API_KEY}}",
+        "url": "={{ $json.url }}",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json.body }}",
-        "options": {}
+        "options": {
+          "timeout": 120000
+        }
       },
       "id": "call_gemini",
-      "name": "Call Gemini",
+      "name": "Call LLM",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [460, 0],
+      "position": [
+        460,
+        0
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -62,13 +78,16 @@
     {
       "parameters": {
         "language": "javaScript",
-        "jsCode": "// Валидация ответа LLM (п.3.2 ТЗ: \"n8n ... валидирует JSON-ответ\").\nconst resp = $input.first().json;\nconst text = resp?.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!text) {\n  throw new Error('Gemini не вернул текст ответа: ' + JSON.stringify(resp).slice(0, 500));\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  throw new Error('Ответ LLM - невалидный JSON: ' + text.slice(0, 500));\n}\n\nconst allowedViz = ['bar', 'pie', 'table'];\nif (\n  typeof parsed.comment !== 'string' ||\n  typeof parsed.cube_query !== 'object' || parsed.cube_query === null ||\n  !allowedViz.includes(parsed.visualization)\n) {\n  throw new Error('Ответ LLM не соответствует ожидаемой схеме: ' + text.slice(0, 500));\n}\n\nreturn [{ json: parsed }];\n"
+        "jsCode": "// Валидация ответа LLM (п.3.2 ТЗ: \"n8n ... валидирует JSON-ответ\").\nconst resp = $input.first().json;\n// Ollama: message.content; Gemini: candidates[0].content.parts[0].text\nlet text = resp?.message?.content ?? resp?.candidates?.[0]?.content?.parts?.[0]?.text;\nif (typeof text === 'string') {\n  // На случай markdown-обёртки ```json ... ``` у небольших моделей.\n  text = text.trim().replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '');\n}\n\nif (!text) {\n  throw new Error('LLM не вернула текст ответа: ' + JSON.stringify(resp).slice(0, 500));\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  throw new Error('Ответ LLM - невалидный JSON: ' + text.slice(0, 500));\n}\n\nconst allowedViz = ['bar', 'pie', 'table'];\nif (\n  typeof parsed.comment !== 'string' ||\n  typeof parsed.cube_query !== 'object' || parsed.cube_query === null ||\n  !allowedViz.includes(parsed.visualization)\n) {\n  throw new Error('Ответ LLM не соответствует ожидаемой схеме: ' + text.slice(0, 500));\n}\n\nreturn [{ json: parsed }];\n"
       },
       "id": "parse_llm_json",
       "name": "Parse LLM JSON",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [680, 0]
+      "position": [
+        680,
+        0
+      ]
     },
     {
       "parameters": {
@@ -89,7 +108,10 @@
       "name": "Query Cube",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [900, 0],
+      "position": [
+        900,
+        0
+      ],
       "onError": "continueRegularOutput"
     },
     {
@@ -101,7 +123,10 @@
       "name": "Build Response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1120, 0]
+      "position": [
+        1120,
+        0
+      ]
     },
     {
       "parameters": {
@@ -113,16 +138,89 @@
       "name": "Respond to Webhook",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1340, 0]
+      "position": [
+        1340,
+        0
+      ]
     }
   ],
   "connections": {
-    "Webhook": { "main": [[{ "node": "Fetch Cube Meta", "type": "main", "index": 0 }]] },
-    "Fetch Cube Meta": { "main": [[{ "node": "Build Gemini Request", "type": "main", "index": 0 }]] },
-    "Build Gemini Request": { "main": [[{ "node": "Call Gemini", "type": "main", "index": 0 }]] },
-    "Call Gemini": { "main": [[{ "node": "Parse LLM JSON", "type": "main", "index": 0 }]] },
-    "Parse LLM JSON": { "main": [[{ "node": "Query Cube", "type": "main", "index": 0 }]] },
-    "Query Cube": { "main": [[{ "node": "Build Response", "type": "main", "index": 0 }]] },
-    "Build Response": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] }
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Fetch Cube Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Cube Meta": {
+      "main": [
+        [
+          {
+            "node": "Build LLM Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build LLM Request": {
+      "main": [
+        [
+          {
+            "node": "Call LLM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call LLM": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "Query Cube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Cube": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   }
 }
